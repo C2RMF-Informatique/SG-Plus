@@ -112,10 +112,30 @@
         <button class="admin-section-tab active" id="admin-section-users-tab" type="button" data-onclick="showAdminSection('users')">Comptes</button>
         <button class="admin-section-tab" id="admin-section-requests-tab" type="button" data-onclick="showAdminSection('requests')">Demandes</button>
       </div>
-      <div class="admin-grid" id="admin-users-section">
-        <div class="admin-card" id="admin-create-card">
-          <h2 class="admin-card-title">Créer un compte</h2>
-          <form id="admin-create-user-form" class="admin-form">
+      <div class="dir" id="admin-users-section">
+        <div class="dir-toolbar">
+          <div class="dir-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="dir-search" data-oninput="onDirSearch(this)" placeholder="Rechercher par nom, prénom ou e-mail…" autocomplete="off" aria-label="Rechercher un compte">
+          </div>
+          <button type="button" class="dir-new-btn" id="dir-new-btn" data-onclick="openAdminCreate()">+ Nouveau compte</button>
+        </div>
+        <nav class="dir-tree" id="dir-tree" aria-label="Arborescence des comptes"></nav>
+        <section class="dir-list" aria-label="Comptes">
+          <div class="dir-letters" id="dir-letters" role="toolbar" aria-label="Filtrer par initiale du nom"></div>
+          <div class="dir-list-head" id="dir-list-head"></div>
+          <div class="dir-table-wrap"><table class="dir-table">
+            <colgroup><col><col style="width:108px"><col style="width:112px"><col class="dir-col-num-c" style="width:86px"></colgroup>
+            <thead><tr><th scope="col">Nom</th><th scope="col">Rôle</th><th scope="col">Statut</th><th scope="col" class="dir-col-num">Demandes</th></tr></thead>
+            <tbody id="admin-user-list"></tbody>
+          </table></div>
+          <div class="dir-pager" id="dir-pager"></div>
+        </section>
+        <aside class="dir-detail" id="dir-detail" aria-live="polite">
+          <div id="dir-detail-user"></div>
+          <div class="dir-create" id="admin-create-card" hidden>
+            <div class="dir-detail-head"><div><div class="dir-detail-name">Nouveau compte</div><div class="dir-detail-sub">Le compte est créé dans l'annuaire SG+</div></div></div>
+            <form id="admin-create-user-form" class="admin-form">
             <div class="admin-field-row">
               <div class="admin-field">
                 <label for="admin-firstname">Prénom</label>
@@ -145,14 +165,10 @@
                 <option value="superAdmin">SuperAdmin</option>
               </select>
             </div>
-            <button type="submit" class="admin-submit-btn">Créer le compte</button>
+            <div class="dir-form-actions"><button type="button" class="dir-btn-ghost" data-onclick="closeAdminCreate()">Annuler</button><button type="submit" class="admin-submit-btn">Créer le compte</button></div>
           </form>
-        </div>
-
-        <div class="admin-card">
-          <h2 class="admin-card-title">Comptes existants</h2>
-          <div id="admin-user-list" class="admin-user-list"></div>
-        </div>
+          </div>
+        </aside>
       </div>
       <div class="admin-requests-section" id="admin-requests-section" style="display:none;">
         <div class="admin-toolbar">

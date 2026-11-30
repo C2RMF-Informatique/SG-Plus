@@ -305,10 +305,8 @@ function setAdminPanelVisibility(forceVisible) {
   if (shouldShow && staff) {
     // Un admin simple ne voit que les comptes : ni création, ni onglet Demandes.
     const superAdmin = isSuperAdminUser();
-    const createCard = document.getElementById('admin-create-card');
     const tabs = document.getElementById('admin-section-tabs');
     const subtitle = document.getElementById('admin-panel-subtitle');
-    if (createCard) createCard.style.display = superAdmin ? '' : 'none';
     if (tabs) tabs.style.display = superAdmin ? '' : 'none';
     if (subtitle) subtitle.textContent = superAdmin ? 'Gestion des comptes et du traitement des demandes' : 'Gestion des comptes : désactivation et réactivation';
     if (!superAdmin) {
@@ -330,90 +328,252 @@ function escapeHtml(value) {
 
 let adminUsersCache = [];
 
+// -----------------------------------------------------------------------------
+// Annuaire des comptes (onglet « Comptes » de l'administration)
+//
+// Trois volets, comme un annuaire LDAP : arborescence (rôles, états) à gauche,
+// liste triée par nom au centre (recherche, initiale, pages de 50), fiche du
+// compte sélectionné à droite (attributs, modification, actions).
+// Les comptes sont chargés une fois (GET /api/admin/users) puis filtrés ici.
+// -----------------------------------------------------------------------------
+const DIR_PAGE_SIZE = 50;
+const DIR_ROLES = [
+  ['agent', 'Agents'], ['validator', 'Valideurs'], ['rh', 'RH'], ['sg', 'SG'],
+  ['admin', 'Administrateurs'], ['superadmin', 'SuperAdmins'],
+];
+const DIR_STATES = [['pending', 'En attente'], ['disabled', 'Désactivés'], ['expired', 'Expirés']];
+const dirState = { node: 'all', query: '', letter: '', page: 0, selected: null, creating: false };
+
+function dirRoleKey(user) {
+  const r = String(user.role || 'agent').toLowerCase();
+  return r === 'valideur' ? 'validator' : r;
+}
+function dirStatusKey(user) {
+  const s = String(user.status || 'active').toLowerCase();
+  return user.is_expired && s === 'pending' ? 'expired' : s;
+}
+const DIR_ROLE_TEXT = { agent: 'Agent', validator: 'Valideur', rh: 'RH', sg: 'SG', admin: 'Admin', superadmin: 'SuperAdmin' };
+const DIR_ROLE_CLASS = { agent: 'role-agent', validator: 'role-validator', rh: 'role-rh', sg: 'role-sg', admin: 'role-admin', superadmin: 'role-superadmin' };
+const DIR_STATUS_TEXT = { active: 'Actif', pending: 'En attente', expired: 'Expiré', disabled: 'Désactivé' };
+const DIR_STATUS_CLASS = { active: 'status-active', pending: 'status-pending', expired: 'status-expired', disabled: 'status-disabled' };
+
+// Recherche insensible à la casse et aux accents (« Lefevre » trouve « Lefèvre »)
+function dirFold(value) {
+  return String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+}
+function dirSortName(user) {
+  return dirFold(`${user.last_name || ''} ${user.first_name || ''}`) || dirFold(user.email);
+}
+function dirInitial(user) {
+  const c = dirSortName(user).charAt(0).toUpperCase();
+  return /[A-Z]/.test(c) ? c : '#';
+}
+
+function dirInNode(user, node) {
+  if (node === 'all') return true;
+  const [kind, key] = node.split(':');
+  return kind === 'role' ? dirRoleKey(user) === key : dirStatusKey(user) === key;
+}
+function dirMatchesQuery(user, query) {
+  if (!query) return true;
+  const hay = dirFold(`${user.first_name} ${user.last_name} ${user.last_name} ${user.first_name} ${user.email}`);
+  return query.split(/\s+/).every((word) => hay.includes(word));
+}
+
+function renderAdminDirectory() {
+  const users = adminUsersCache.slice().sort((a, b) => dirSortName(a).localeCompare(dirSortName(b), 'fr'));
+  const query = dirFold(dirState.query);
+
+  // Arborescence (les compteurs tiennent compte de la recherche)
+  const searched = users.filter((u) => dirMatchesQuery(u, query));
+  const count = (node) => searched.filter((u) => dirInNode(u, node)).length;
+  const item = (node, label, cls = '') => {
+    const n = count(node);
+    const active = dirState.node === node;
+    return `<li><button type="button" class="dir-node ${cls}${active ? ' active' : ''}${n ? '' : ' empty'}" data-onclick="selectDirNode('${node}')"${active ? ' aria-current="true"' : ''}>` +
+      `<span>${escapeHtml(label)}</span><span class="dir-count">${n}</span></button></li>`;
+  };
+  document.getElementById('dir-tree').innerHTML =
+    `<div class="dir-tree-top">C2RMF</div><ul class="dir-tree-root">${item('all', 'Tous les comptes', 'dir-node-root')}</ul>` +
+    `<div class="dir-tree-label">Rôles</div><ul>${DIR_ROLES.map(([k, l]) => item('role:' + k, l)).join('')}</ul>` +
+    `<div class="dir-tree-label">États</div><ul>${DIR_STATES.map(([k, l]) => item('status:' + k, l)).join('')}</ul>`;
+
+  // Liste : branche + recherche + initiale
+  const inNode = searched.filter((u) => dirInNode(u, dirState.node));
+  const letters = new Set(inNode.map(dirInitial));
+  if (dirState.letter && !letters.has(dirState.letter)) dirState.letter = '';
+  document.getElementById('dir-letters').innerHTML =
+    `<button type="button" class="dir-letter${dirState.letter ? '' : ' active'}" data-onclick="selectDirLetter('')">Tous</button>` +
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('').map((l) =>
+      `<button type="button" class="dir-letter${dirState.letter === l ? ' active' : ''}"${letters.has(l) ? ` data-onclick="selectDirLetter('${l}')"` : ' disabled'}>${l}</button>`
+    ).join('');
+
+  const rows = dirState.letter ? inNode.filter((u) => dirInitial(u) === dirState.letter) : inNode;
+  const pages = Math.max(1, Math.ceil(rows.length / DIR_PAGE_SIZE));
+  dirState.page = Math.min(dirState.page, pages - 1);
+  const pageRows = rows.slice(dirState.page * DIR_PAGE_SIZE, (dirState.page + 1) * DIR_PAGE_SIZE);
+
+  const nodeLabel = dirState.node === 'all' ? 'Tous les comptes'
+    : ([...DIR_ROLES, ...DIR_STATES].find(([k]) => dirState.node.endsWith(':' + k)) || [, ''])[1];
+  document.getElementById('dir-list-head').innerHTML =
+    `<strong>${escapeHtml(nodeLabel)}</strong>${dirState.letter ? ` · ${escapeHtml(dirState.letter)}` : ''}` +
+    `${query ? ` · « ${escapeHtml(dirState.query.trim())} »` : ''} — ${rows.length} compte${rows.length > 1 ? 's' : ''}`;
+
+  const tbody = document.getElementById('admin-user-list');
+  tbody.innerHTML = pageRows.length ? pageRows.map((u) => {
+    const role = dirRoleKey(u);
+    const status = dirStatusKey(u);
+    const isSelf = !!currentUser && String(u.email).toLowerCase() === String(currentUser.email || '').toLowerCase();
+    const name = `${escapeHtml((u.last_name || '').toUpperCase())} ${escapeHtml(u.first_name || '')}`.trim() || escapeHtml(u.email);
+    return `<tr class="dir-row${Number(u.id) === dirState.selected ? ' selected' : ''}" tabindex="0" data-onclick="selectDirUser(${Number(u.id)})">` +
+      `<td><div class="dir-cell"><span class="dir-avatar">${escapeHtml(((u.first_name || '').charAt(0) + (u.last_name || '').charAt(0)).toUpperCase() || '?')}</span>` +
+      `<span class="dir-who"><span class="dir-name">${name}${isSelf ? ' <span class="admin-self">(vous)</span>' : ''}</span>` +
+      `<span class="dir-mail">${escapeHtml(u.email)}</span></span></div></td>` +
+      `<td><span class="admin-badge ${DIR_ROLE_CLASS[role] || 'role-agent'}">${DIR_ROLE_TEXT[role] || 'Agent'}</span></td>` +
+      `<td><span class="admin-badge ${DIR_STATUS_CLASS[status] || 'status-active'}">${DIR_STATUS_TEXT[status] || 'Actif'}</span></td>` +
+      `<td class="dir-col-num">${Number(u.request_count) || 0}</td></tr>`;
+  }).join('') : `<tr><td colspan="4"><div class="admin-empty-state">${query ? 'Aucun compte ne correspond à cette recherche.' : 'Aucun compte dans cette branche.'}</div></td></tr>`;
+
+  document.getElementById('dir-pager').innerHTML = pages > 1
+    ? `<button type="button" class="dir-btn-ghost" data-onclick="dirGoPage(${dirState.page - 1})"${dirState.page ? '' : ' disabled'}>‹ Précédents</button>` +
+      `<span>Page ${dirState.page + 1} / ${pages}</span>` +
+      `<button type="button" class="dir-btn-ghost" data-onclick="dirGoPage(${dirState.page + 1})"${dirState.page < pages - 1 ? '' : ' disabled'}>Suivants ›</button>`
+    : '';
+
+  renderDirDetail();
+}
+
+function renderDirDetail() {
+  const superAdmin = isSuperAdminUser();
+  const createCard = document.getElementById('admin-create-card');
+  const box = document.getElementById('dir-detail-user');
+  const newBtn = document.getElementById('dir-new-btn');
+  if (newBtn) newBtn.style.display = superAdmin ? '' : 'none';
+  if (createCard) createCard.hidden = !(superAdmin && dirState.creating);
+  if (dirState.creating && superAdmin) { box.innerHTML = ''; return; }
+
+  const user = adminUsersCache.find((u) => Number(u.id) === dirState.selected);
+  if (!user) {
+    box.innerHTML = `<div class="dir-detail-empty"><strong>Aucun compte sélectionné</strong>` +
+      `<span>Choisissez un compte dans la liste, ou recherchez-le par son nom.</span></div>`;
+    return;
+  }
+  const role = dirRoleKey(user);
+  const status = dirStatusKey(user);
+  const isSelf = !!currentUser && String(user.email).toLowerCase() === String(currentUser.email || '').toLowerCase();
+  const manageable = !isSelf && (superAdmin || role === 'agent' || role === 'validator');
+  const canToggle = manageable && (status === 'active' || status === 'disabled');
+  const canDelete = superAdmin && !isSelf;
+  const created = user.created_at ? new Date(user.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+  const sel = (value, cur) => (value === cur ? ' selected' : '');
+
+  box.innerHTML = `
+    <div class="dir-detail-head">
+      <span class="dir-avatar dir-avatar-lg">${escapeHtml(((user.first_name || '').charAt(0) + (user.last_name || '').charAt(0)).toUpperCase() || '?')}</span>
+      <div>
+        <div class="dir-detail-name">${escapeHtml(user.first_name || '')} ${escapeHtml((user.last_name || '').toUpperCase())}${isSelf ? ' <span class="admin-self">(vous)</span>' : ''}</div>
+        <div class="dir-detail-sub"><a href="mailto:${escapeHtml(user.email)}">${escapeHtml(user.email)}</a></div>
+      </div>
+    </div>
+    <dl class="dir-attrs">
+      <dt>Rôle</dt><dd><span class="admin-badge ${DIR_ROLE_CLASS[role] || 'role-agent'}">${DIR_ROLE_TEXT[role] || 'Agent'}</span></dd>
+      <dt>Statut</dt><dd><span class="admin-badge ${DIR_STATUS_CLASS[status] || 'status-active'}">${DIR_STATUS_TEXT[status] || 'Actif'}</span></dd>
+      <dt>Demandes</dt><dd>${Number(user.request_count) || 0}</dd>
+      <dt>Créé le</dt><dd>${escapeHtml(created)}</dd>
+      <dt>Identifiant</dt><dd>#${Number(user.id)}</dd>
+    </dl>
+    ${superAdmin ? `
+    <div class="dir-section-title">Modifier</div>
+    <div class="admin-user-edit">
+      <label>Prénom<input type="text" id="admin-edit-firstname-${user.id}" value="${escapeHtml(user.first_name)}"></label>
+      <label>Nom<input type="text" id="admin-edit-lastname-${user.id}" value="${escapeHtml(user.last_name)}"></label>
+      <label class="dir-span">E-mail<input type="email" id="admin-edit-email-${user.id}" value="${escapeHtml(user.email)}"></label>
+      <label>Rôle<select id="admin-edit-role-${user.id}">
+        <option value="agent"${sel('agent', role)}>Agent</option>
+        <option value="validator"${sel('validator', role)}>Valideur</option>
+        <option value="admin"${sel('admin', role)}>Administrateur</option>
+        <option value="rh"${sel('rh', role)}>RH (gestion des cartes)</option>
+        <option value="sg"${sel('sg', role)}>SG (gestion des cartes)</option>
+        <option value="superAdmin"${sel('superadmin', role)}>SuperAdmin</option>
+      </select></label>
+      <label>Statut<select id="admin-edit-status-${user.id}">
+        <option value="active"${sel('active', String(user.status))}>Actif</option>
+        <option value="pending"${sel('pending', String(user.status))}>En attente</option>
+        <option value="expired"${sel('expired', String(user.status))}>Expiré</option>
+        <option value="disabled"${sel('disabled', String(user.status))}>Désactivé</option>
+      </select></label>
+      <button class="admin-save-btn" type="button" data-onclick="saveAdminUser(${Number(user.id)})">Enregistrer</button>
+    </div>` : ''}
+    ${canToggle || canDelete ? `
+    <div class="dir-section-title">Actions</div>
+    <div class="dir-actions">
+      ${canToggle ? (status === 'active'
+        ? `<button class="admin-toggle-btn" type="button" data-onclick="setAdminUserStatus(${Number(user.id)}, 'disabled')">Désactiver le compte</button>`
+        : `<button class="admin-toggle-btn" type="button" data-onclick="setAdminUserStatus(${Number(user.id)}, 'active')">Réactiver le compte</button>`) : ''}
+      ${canDelete ? `<button class="admin-delete-btn" type="button" data-onclick="deleteAdminUser(${Number(user.id)})">Supprimer définitivement</button>` : ''}
+    </div>` : ''}`;
+}
+
+function selectDirNode(node) {
+  dirState.node = node;
+  dirState.letter = '';
+  dirState.page = 0;
+  renderAdminDirectory();
+}
+function selectDirLetter(letter) {
+  dirState.letter = letter;
+  dirState.page = 0;
+  renderAdminDirectory();
+}
+function dirGoPage(page) {
+  dirState.page = Math.max(0, page);
+  renderAdminDirectory();
+  document.querySelector('.dir-table-wrap')?.scrollTo({ top: 0 });
+}
+function selectDirUser(id) {
+  dirState.selected = Number(id);
+  dirState.creating = false;
+  renderAdminDirectory();
+  if (window.matchMedia('(max-width: 980px)').matches) document.getElementById('dir-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+let dirSearchTimer = null;
+function onDirSearch(input) {
+  clearTimeout(dirSearchTimer);
+  dirSearchTimer = setTimeout(() => {
+    dirState.query = input.value;
+    dirState.page = 0;
+    dirState.letter = '';
+    renderAdminDirectory();
+  }, 120);
+}
+function openAdminCreate() {
+  dirState.creating = true;
+  renderDirDetail();
+  document.getElementById('admin-firstname')?.focus();
+}
+function closeAdminCreate() {
+  dirState.creating = false;
+  document.getElementById('admin-create-user-form')?.reset();
+  renderDirDetail();
+}
+
 async function renderAdminUsers() {
   if (!isStaffUser()) return;
-  const superAdmin = isSuperAdminUser();
-
+  const tbody = document.getElementById('admin-user-list');
+  if (!tbody) return;
   try {
     const response = await fetch('/api/admin/users');
     const data = await parseJsonResponse(response);
-
-    const list = document.getElementById('admin-user-list');
-    if (!list) return;
-
     if (!response.ok || !Array.isArray(data.users)) {
-      list.innerHTML = '<div class="admin-empty-state">Impossible de charger les comptes.</div>';
+      tbody.innerHTML = '<tr><td colspan="4"><div class="admin-empty-state">Impossible de charger les comptes.</div></td></tr>';
       return;
     }
-
     adminUsersCache = data.users;
-    if (data.users.length === 0) {
-      list.innerHTML = '<div class="admin-empty-state">Aucun compte enregistré.</div>';
-      return;
-    }
-
-    list.innerHTML = data.users.map(user => {
-      const roleKey = (user.role || 'agent').toLowerCase();
-      const roleClass = roleKey === 'validator' || roleKey === 'valideur' ? 'role-validator' : roleKey === 'admin' ? 'role-admin' : roleKey === 'superadmin' ? 'role-superadmin' : roleKey === 'rh' ? 'role-rh' : roleKey === 'sg' ? 'role-sg' : 'role-agent';
-      const roleText = roleKey === 'validator' || roleKey === 'valideur' ? 'Valideur' : roleKey === 'admin' ? 'Admin' : roleKey === 'superadmin' ? 'SuperAdmin' : roleKey === 'rh' ? 'RH' : roleKey === 'sg' ? 'SG' : 'Agent';
-      const statusKey = (user.status || 'active').toLowerCase();
-      const statusClass = statusKey === 'expired' ? 'status-expired' : statusKey === 'pending' ? 'status-pending' : statusKey === 'disabled' ? 'status-disabled' : 'status-active';
-      const statusText = statusKey === 'expired' ? 'Expiré' : statusKey === 'pending' ? 'En attente' : statusKey === 'disabled' ? 'Désactivé' : 'Actif';
-      const isExpired = !!user.is_expired;
-      const isSelf = !!currentUser && String(user.email).toLowerCase() === String(currentUser.email || '').toLowerCase();
-      // Admin simple : agents et valideurs uniquement. Jamais sur son propre compte.
-      const manageable = !isSelf && (superAdmin || roleKey === 'agent' || roleKey === 'validator' || roleKey === 'valideur');
-      const canToggle = manageable && (statusKey === 'active' || statusKey === 'disabled');
-      const canDelete = superAdmin && !isSelf;
-
-      return `
-        <div class="admin-user-item">
-          <div class="admin-user-header">
-            <div>
-              <div class="admin-user-name">${escapeHtml((user.first_name || '').trim() || '-')} ${escapeHtml((user.last_name || '').trim() || '')}${isSelf ? ' <span class="admin-self">(vous)</span>' : ''}</div>
-              <div class="admin-user-email">${escapeHtml(user.email)}</div>
-            </div>
-            <div class="admin-user-actions">
-              ${canToggle ? (statusKey === 'active'
-                ? `<button class="admin-toggle-btn" type="button" data-onclick="setAdminUserStatus(${Number(user.id)}, 'disabled')">Désactiver</button>`
-                : `<button class="admin-toggle-btn" type="button" data-onclick="setAdminUserStatus(${Number(user.id)}, 'active')">Réactiver</button>`) : ''}
-              ${canDelete ? `<button class="admin-delete-btn" type="button" data-onclick="deleteAdminUser(${Number(user.id)})">Supprimer</button>` : ''}
-            </div>
-          </div>
-          <div class="admin-user-meta">
-            <span class="admin-badge ${roleClass}">${roleText}</span>
-            <span class="admin-badge ${statusClass}">${statusText}</span>
-            ${isExpired && statusKey !== 'expired' ? '<span class="admin-badge status-expired">Expiré</span>' : ''}
-          </div>
-          ${superAdmin ? `
-          <div class="admin-user-edit">
-            <input type="text" id="admin-edit-firstname-${user.id}" value="${escapeHtml(user.first_name)}" aria-label="Prénom">
-            <input type="text" id="admin-edit-lastname-${user.id}" value="${escapeHtml(user.last_name)}" aria-label="Nom">
-            <input type="email" id="admin-edit-email-${user.id}" value="${escapeHtml(user.email)}" aria-label="E-mail">
-            <select id="admin-edit-role-${user.id}" aria-label="Rôle">
-              <option value="agent" ${roleKey === 'agent' ? 'selected' : ''}>Agent</option>
-              <option value="validator" ${roleKey === 'validator' || roleKey === 'valideur' ? 'selected' : ''}>Valideur</option>
-              <option value="admin" ${roleKey === 'admin' ? 'selected' : ''}>Administrateur</option>
-              <option value="rh" ${roleKey === 'rh' ? 'selected' : ''}>RH (gestion des cartes)</option>
-              <option value="sg" ${roleKey === 'sg' ? 'selected' : ''}>SG (gestion des cartes)</option>
-              <option value="superAdmin" ${roleKey === 'superadmin' ? 'selected' : ''}>SuperAdmin</option>
-            </select>
-            <select id="admin-edit-status-${user.id}" aria-label="Statut">
-              <option value="active" ${statusKey === 'active' ? 'selected' : ''}>Actif</option>
-              <option value="pending" ${statusKey === 'pending' ? 'selected' : ''}>En attente</option>
-              <option value="expired" ${statusKey === 'expired' ? 'selected' : ''}>Expiré</option>
-              <option value="disabled" ${statusKey === 'disabled' ? 'selected' : ''}>Désactivé</option>
-            </select>
-            <button class="admin-save-btn" type="button" data-onclick="saveAdminUser(${Number(user.id)})">Enregistrer les modifications</button>
-          </div>` : ''}
-        </div>
-      `;    }).join('');
+    if (dirState.selected && !adminUsersCache.some((u) => Number(u.id) === dirState.selected)) dirState.selected = null;
+    renderAdminDirectory();
   } catch (err) {
     console.error('[admin/users] Erreur de chargement :', err);
-    const list = document.getElementById('admin-user-list');
-    if (list) {
-      list.innerHTML = '<div class="admin-empty-state">Impossible de charger les comptes.</div>';
-    }
+    tbody.innerHTML = '<tr><td colspan="4"><div class="admin-empty-state">Impossible de charger les comptes.</div></td></tr>';
   }
 }
 
@@ -663,6 +823,8 @@ function bindAdminForm() {
       }
 
       form.reset();
+      dirState.creating = false;
+      if (data.user) dirState.selected = Number(data.user.id);
       await renderAdminUsers();
       alert(data.message || 'Compte créé avec succès.');
     } catch (err) {
