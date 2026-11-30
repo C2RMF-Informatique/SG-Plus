@@ -13,7 +13,7 @@
 //   MAIL_INFORMATIQUE Arrivée/Départ, partie informatique seulement ;
 //                     prêt de PC portable pour salle de réunion
 //                     (défaut : c2rmf.informatique@culture.gouv.fr)
-//   MAIL_SITES        « Accès aux sites » : badge, accès valise, clés
+//   MAIL_SITES        « Accès aux sites » : badge (+ MAIL_RH), accès valise, clés
 //                     (si vide : badge → RH (+ accueil si perte), valise/clés → MAIL_ACCES)
 //   MAIL_ACCUEIL      perte de badge (en plus de MAIL_RH), si MAIL_SITES est vide
 //   MAIL_EQUIPEMENTS  équipements de bureau
@@ -68,9 +68,9 @@ const ROUTES = {
   'equipements-bureau/equip_specifiques': (a) => (a.equipements.length ? a.equipements : a.defaut),
   'acces-sites/acces_valise': (a) => (a.sites.length ? a.sites : a.acces.length ? a.acces : a.defaut),
   'acces-sites/cle_bureau': (a) => (a.sites.length ? a.sites : a.acces.length ? a.acces : a.defaut),
-  // Formulaire "Badge" : MAIL_SITES s'il est renseigné ; sinon selon le type de demande (étape 1)
+  // Formulaire "Badge" : MAIL_SITES + RH s'il est renseigné ; sinon selon le type de demande (étape 1)
   'acces-sites/badge': (a, data) => {
-    if (a.sites.length) return a.sites;
+    if (a.sites.length) return [...a.sites, ...a.rh];
     const type = data['1-radio'];
     if (type === 'Perte de badge') return [...new Set([...a.rh, ...a.accueil])];
     return a.rh; // demande de badge, modification de badge

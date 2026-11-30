@@ -358,9 +358,9 @@ Le routage est dans `config/mail-routing.js`. Les adresses se règlent dans le `
 | Variable | Si absente | Reçoit |
 |---|---|---|
 | `MAIL_TECHNIQUE` | boîte du service (défaut du code) | Ascenseur, intervention technique, ménage, livraison, manutention, réservation de véhicule (et accès véhicule si `MAIL_ACCES` est vide) |
-| `MAIL_RH` | boîte du service (défaut du code) | Arrivée / départ (formulaire complet), badge (si `MAIL_SITES` est vide), demandes exceptionnelles de cartes ICOM |
+| `MAIL_RH` | boîte du service (défaut du code) | Arrivée / départ (formulaire complet), badge, demandes exceptionnelles de cartes ICOM |
 | `MAIL_INFORMATIQUE` | boîte du service (défaut du code) | Arrivée / départ, partie informatique seulement ; prêt de PC portable pour salle de réunion |
-| `MAIL_SITES` | vide | Accès aux sites : badge, accès valise, clés. Si vide : badge → `MAIL_RH` (+ `MAIL_ACCUEIL` en cas de perte), valise et clés → `MAIL_ACCES` |
+| `MAIL_SITES` | vide | Accès aux sites : badge (avec `MAIL_RH` en plus), accès valise, clés. Si vide : badge → `MAIL_RH` (+ `MAIL_ACCUEIL` en cas de perte), valise et clés → `MAIL_ACCES` |
 | `MAIL_ACCUEIL` | vide | Perte de badge (en plus de `MAIL_RH`), seulement si `MAIL_SITES` est vide |
 | `MAIL_EQUIPEMENTS` | vide → `MAIL_DEFAUT` | Mobilier, équipements de bureau |
 | `MAIL_QUAI` | vide → `MAIL_DEFAUT` | Livraison / enlèvement au quai |
