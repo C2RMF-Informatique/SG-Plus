@@ -19,6 +19,9 @@
 //   MAIL_EQUIPEMENTS  équipements de bureau
 //   MAIL_QUAI         livraison / enlèvement au quai
 //   MAIL_ACCES        accès externes, clés
+//   MAIL_OEUVRES      dépôt d'œuvres et objets d'art (régie)
+//   MAIL_CAFE         événementiel : accueil café, croissants
+//   MAIL_EVENEMENTIEL événementiel : matériel d'événementiel et de réunion
 //   MAIL_DEFAUT       toute demande sans destinataire dédié
 //   MAIL_TEST         formulaire « Test d'envoi de mail » (défaut : adresse-test@example.org)
 //
@@ -43,6 +46,9 @@ function addresses() {
     quai: list(process.env.MAIL_QUAI),
     acces: list(process.env.MAIL_ACCES),
     sites: list(process.env.MAIL_SITES),
+    oeuvres: list(process.env.MAIL_OEUVRES),
+    cafe: list(process.env.MAIL_CAFE),
+    evenementiel: list(process.env.MAIL_EVENEMENTIEL),
     defaut: list(process.env.MAIL_DEFAUT),
     test: list(process.env.MAIL_TEST || 'adresse-test@example.org'),
   };
@@ -51,6 +57,9 @@ function addresses() {
 // Destinataires par formulaire ("catégorie/formulaire"). Une fonction reçoit
 // les adresses et les données validées (pour router selon un choix).
 const ROUTES = {
+  'oeuvres-art/depot_oeuvres': (a) => (a.oeuvres.length ? a.oeuvres : a.defaut),
+  'evenementiel/accueil_cafe': (a) => (a.cafe.length ? a.cafe : a.defaut),
+  'evenementiel/materiel_evenementiel': (a) => (a.evenementiel.length ? a.evenementiel : a.defaut),
   'test/test_mail': (a) => a.test,
   'arrivee-depart/arrivee': (a) => a.rh,
   'arrivee-depart/depart': (a) => a.rh,
