@@ -353,13 +353,13 @@ Pour Microsoft 365 à la place du relais : `SMTP_HOST=smtp.office365.com`, `SMTP
 
 ### 6.2 Qui reçoit quoi
 
-Le routage est dans `config/mail-routing.js`. Les adresses se règlent dans le `.env` (une ou plusieurs, séparées par `,` ou `;`). Une variable absente prend la valeur par défaut indiquée.
+Le routage est dans `config/mail-routing.js`. Les adresses se règlent dans le `.env` (une ou plusieurs, séparées par `,` ou `;`). Une variable absente prend la valeur par défaut définie dans `config/mail-routing.js` (adresse de la boîte du service concerné).
 
-| Variable | Défaut | Reçoit |
+| Variable | Si absente | Reçoit |
 |---|---|---|
-| `MAIL_TECHNIQUE` | `c2rmf.technique@culture.gouv.fr` | Ascenseur, intervention technique, ménage, livraison, manutention, réservation de véhicule (et accès véhicule si `MAIL_ACCES` est vide) |
-| `MAIL_RH` | `c2rmf.rh@culture.gouv.fr` | Arrivée / départ (formulaire complet), badge, demandes exceptionnelles de cartes ICOM |
-| `MAIL_INFORMATIQUE` | `c2rmf.informatique@culture.gouv.fr` | Arrivée / départ, partie informatique seulement ; prêt de PC portable pour salle de réunion |
+| `MAIL_TECHNIQUE` | boîte du service (défaut du code) | Ascenseur, intervention technique, ménage, livraison, manutention, réservation de véhicule (et accès véhicule si `MAIL_ACCES` est vide) |
+| `MAIL_RH` | boîte du service (défaut du code) | Arrivée / départ (formulaire complet), badge, demandes exceptionnelles de cartes ICOM |
+| `MAIL_INFORMATIQUE` | boîte du service (défaut du code) | Arrivée / départ, partie informatique seulement ; prêt de PC portable pour salle de réunion |
 | `MAIL_ACCUEIL` | vide | Perte de badge (en plus de `MAIL_RH`) |
 | `MAIL_EQUIPEMENTS` | vide → `MAIL_DEFAUT` | Mobilier, équipements de bureau |
 | `MAIL_QUAI` | vide → `MAIL_DEFAUT` | Livraison / enlèvement au quai |
