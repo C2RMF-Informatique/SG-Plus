@@ -13,7 +13,9 @@
 //   MAIL_INFORMATIQUE Arrivée/Départ, partie informatique seulement ;
 //                     prêt de PC portable pour salle de réunion
 //                     (défaut : c2rmf.informatique@culture.gouv.fr)
-//   MAIL_ACCUEIL      perte de badge (en plus de MAIL_RH)
+//   MAIL_SITES        « Accès aux sites » : badge, accès valise, clés
+//                     (si vide : badge → RH (+ accueil si perte), valise/clés → MAIL_ACCES)
+//   MAIL_ACCUEIL      perte de badge (en plus de MAIL_RH), si MAIL_SITES est vide
 //   MAIL_EQUIPEMENTS  équipements de bureau
 //   MAIL_QUAI         livraison / enlèvement au quai
 //   MAIL_ACCES        accès externes, clés
@@ -40,6 +42,7 @@ function addresses() {
     equipements: list(process.env.MAIL_EQUIPEMENTS),
     quai: list(process.env.MAIL_QUAI),
     acces: list(process.env.MAIL_ACCES),
+    sites: list(process.env.MAIL_SITES),
     defaut: list(process.env.MAIL_DEFAUT),
     test: list(process.env.MAIL_TEST || 'adresse-test@example.org'),
   };
@@ -63,10 +66,11 @@ const ROUTES = {
   'vehicule/acces_vehicule': (a) => (a.acces.length ? a.acces : a.technique),
   'equipements-bureau/mobilier_standard': (a) => (a.equipements.length ? a.equipements : a.defaut),
   'equipements-bureau/equip_specifiques': (a) => (a.equipements.length ? a.equipements : a.defaut),
-  'acces-sites/acces_valise': (a) => (a.acces.length ? a.acces : a.defaut),
-  'acces-sites/cle_bureau': (a) => (a.acces.length ? a.acces : a.defaut),
-  // Formulaire "Badge" : le destinataire dépend du type de demande (étape 1)
+  'acces-sites/acces_valise': (a) => (a.sites.length ? a.sites : a.acces.length ? a.acces : a.defaut),
+  'acces-sites/cle_bureau': (a) => (a.sites.length ? a.sites : a.acces.length ? a.acces : a.defaut),
+  // Formulaire "Badge" : MAIL_SITES s'il est renseigné ; sinon selon le type de demande (étape 1)
   'acces-sites/badge': (a, data) => {
+    if (a.sites.length) return a.sites;
     const type = data['1-radio'];
     if (type === 'Perte de badge') return [...new Set([...a.rh, ...a.accueil])];
     return a.rh; // demande de badge, modification de badge

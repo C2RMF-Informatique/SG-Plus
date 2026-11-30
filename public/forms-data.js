@@ -127,8 +127,8 @@ return {
       badge: { title: "Badge", ref: "BAD", icon: 'badge', subjectField: 'Site', steps: [
         { label: "Votre demande", title: "Badge", desc: "Indiquez le type de demande et vos coordonnées", type: 'mixed', radio: {label:"Type de demande", req:true, options:["Demande de badge","Modification de badge","Perte de badge"]}, fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] },
         { label: "Demande de badge", title: "Demande de badge", desc: "Précisez le badge souhaité", when: {step:1, radio:"Demande de badge"}, type: 'fields', fields: [{label:"Fonction", req:true},{label:"Espaces à accéder", req:true, type:'textarea'},{label:"Précisions complémentaires", type:'textarea'}] },
-        { label: "Modification de badge", title: "Modification de badge", desc: "Précisez les changements à apporter (demande transmise aux RH)", when: {step:1, radio:"Modification de badge"}, type: 'fields', fields: [{label:"Numéro de badge"},{label:"Nouveau service / fonction"},{label:"Espaces à accéder", req:true, type:'textarea'},{label:"Justification", req:true, type:'textarea'}] },
-        { label: "Perte de badge", title: "Déclaration de perte du badge", desc: "Précisez les circonstances (déclaration transmise aux RH et à l'accueil)", when: {step:1, radio:"Perte de badge"}, type: 'fields', fields: [{label:"Date de la perte", req:true, type:'date'},{label:"Circonstances", type:'textarea'}] },
+        { label: "Modification de badge", title: "Modification de badge", desc: "Précisez les changements à apporter", when: {step:1, radio:"Modification de badge"}, type: 'fields', fields: [{label:"Numéro de badge"},{label:"Nouveau service / fonction"},{label:"Espaces à accéder", req:true, type:'textarea'},{label:"Justification", req:true, type:'textarea'}] },
+        { label: "Perte de badge", title: "Déclaration de perte du badge", desc: "Précisez les circonstances", when: {step:1, radio:"Perte de badge"}, type: 'fields', fields: [{label:"Date de la perte", req:true, type:'date'},{label:"Circonstances", type:'textarea'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]},
       acces_valise: { title: "Demande accès valise pour externes", ref: "AVE", icon: 'userPlus', subjectField: 'Site', steps: [
@@ -137,10 +137,10 @@ return {
         { label: "Détail de la demande", title: "Détail de la demande", desc: "Précisez la période et les espaces concernés", type: 'fields', fields: [{label:"Date et heure d'arrivée", req:true},{label:"Date et heure de départ", req:true},{label:"Espaces à accéder", req:true},{label:"Motif", req:true, type:'textarea'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]},
-      arrivee_externe: { title: "Arrivée externe", ref: "AEE", icon: 'doorEnter', externalUrl: 'https://app.proxyclick.com/default', steps: [] },
       cle_bureau: { title: "Clés (armoire à clés)", ref: "CLE", icon: 'key', subjectField: 'Site', steps: [
         { label: "Votre demande", title: "Clés (armoire à clés)", desc: "Renseignez votre demande", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Numéro de bureau"},{label:"Espace concerné", req:true},{label:"Motif / descriptif du besoin", req:true, type:'textarea'},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] }
-      ]}
+      ]},
+      arrivee_externe: { title: "Arrivée externe", ref: "AEE", icon: 'doorEnter', externalUrl: 'https://app.proxyclick.com/default', steps: [] }
     }
   },
 
