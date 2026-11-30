@@ -1499,6 +1499,7 @@ function validateStep(stepIdx) {
 
   const missing = [];
   const checkField = (f, fi) => {
+    if (!stepIsActive(f)) return;
     const value = String(formData[stepIdx + '-field-' + fi] || '').trim();
     if (f.req && !value) missing.push(f.label);
     else if (value && f.type === 'email' && !isValidEmailFormat(value)) missing.push(f.label + ' (adresse e-mail invalide)');
@@ -1622,6 +1623,7 @@ function selectRadio(el) {
   // Un choix peut activer ou désactiver des étapes (formulaire "Badge") :
   // on enregistre et on rafraîchit la liste des étapes tout de suite.
   saveCurrentStepData(currentStep);
+  refreshFieldVisibility(currentStep);
   renderSteps();
   refreshProgress();
 }
@@ -1635,24 +1637,43 @@ function renderFieldsHtml(fields, stepIdx) {
   return fields.map((f, fi) => {
     const label = `<label class="wz-field-label">${f.label} ${f.req ? '<span class="req">*</span>' : ''}</label>`;
     const attrs = `class="wz-input" data-step="${stepIdx}" data-field="${fi}"`;
-
-    if (f.options) {
-      return `<div class="wz-field">${label}
-        <select ${attrs}>
-          <option value="">— Choisir —</option>
-          ${f.options.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('')}
-        </select>
-      </div>`;
-    }
-    if (f.type === 'textarea') {
-      return `<div class="wz-field">${label}
-        <textarea ${attrs} rows="3" style="resize:vertical;"></textarea>
-      </div>`;
-    }
-    return `<div class="wz-field">${label}
-      <input ${attrs} type="${f.type || 'text'}" />
-    </div>`;
+    const html = renderOneField(f, label, attrs);
+    // Champ conditionnel (when) : affiché seulement si le choix radio correspond
+    if (!f.when) return html;
+    return html.replace('<div class="wz-field">',
+      `<div class="wz-field" data-field-when="${stepIdx}-${fi}"${stepIsActive(f) ? '' : ' hidden'}>`);
   }).join('');
+}
+
+// Afficher / masquer les champs conditionnels d'une étape après un choix radio
+function refreshFieldVisibility(stepIdx) {
+  const s = getCurrentForm().steps[stepIdx - 1];
+  if (!s || !s.fields) return;
+  s.fields.forEach((f, fi) => {
+    if (!f.when) return;
+    const el = document.querySelector(`[data-field-when="${stepIdx}-${fi}"]`);
+    if (el) el.hidden = !stepIsActive(f);
+  });
+}
+
+// Un champ (texte, date, zone de texte, liste déroulante)
+function renderOneField(f, label, attrs) {
+  if (f.options) {
+    return `<div class="wz-field">${label}
+      <select ${attrs}>
+        <option value="">— Choisir —</option>
+        ${f.options.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('')}
+      </select>
+    </div>`;
+  }
+  if (f.type === 'textarea') {
+    return `<div class="wz-field">${label}
+      <textarea ${attrs} rows="3" style="resize:vertical;"></textarea>
+    </div>`;
+  }
+  return `<div class="wz-field">${label}
+    <input ${attrs} type="${f.type || 'text'}" />
+  </div>`;
 }
 
 // Rendre les options radio

@@ -25,8 +25,9 @@
   const BADGE_CATEGORIES = ['Personnel C2RMF', 'Restaurateur(trice)', 'Doctorant & stagiaires', 'Prestataire', 'Autre'];
   const BADGE_DEPARTEMENTS = ['Direction', 'Secrétariat général', 'Recherche', 'Restauration', 'Restauration & recherche', "Archives et nouvelles technologies de l'information", 'Conservation préventive'];
   const BADGE_FILIERES = ['Archéologie', 'Arts décoratifs', 'Arts graphiques', 'Peinture', 'Sculpture'];
-  // PROVISOIRE : remplacer par la liste réelle des monte-charges du site.
-  const EQUIPEMENTS_ELEVATION = ['Ascenseur', 'Monte-charge 1', 'Monte-charge 2', 'Monte-charge 3'];
+  // Ascenseurs et monte-charges, par site (formulaire « Ascenseur / Monte charges »).
+  const ELEVATION_PARIS = ['Monte-charge Flore', 'Monte-charge Carrousel', 'Ascenseur Carrousel'];
+  const ELEVATION_VERSAILLES = ['Monte-charge aile de Sceaux', 'Monte-charge aile de Paris'];
 
 return {
   'arrivee-depart': {
@@ -110,7 +111,7 @@ return {
     title: 'Intervention technique',
     forms: {
       ascenseur: { title: "Ascenseur / Monte charges", ref: "ASC", icon: 'stairs', steps: [
-        { label: "Votre demande", title: "Ascenseur / Monte charges", desc: "Décrivez le problème constaté", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Site / bâtiment", req:true},{label:"Équipement concerné", req:true, options: EQUIPEMENTS_ELEVATION},{label:"Description du problème", req:true, type:'textarea'}] }
+        { label: "Votre demande", title: "Ascenseur / Monte charges", desc: "Décrivez le problème constaté", type: 'mixed', radio: {label:"Site / bâtiment", req:true, options: SITES_PARIS_VERSAILLES}, fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Équipement concerné", req:true, options: ELEVATION_PARIS, when: {step:1, radio:"Paris"}},{label:"Équipement concerné", req:true, options: ELEVATION_VERSAILLES, when: {step:1, radio:"Versailles"}},{label:"Description du problème", req:true, type:'textarea'}] }
       ]},
       intervention: { title: "Demande d'intervention technique", ref: "ITE", icon: 'tool', steps: [
         { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true},{label:"Site / bâtiment", req:true, options: SITES_FLORE_CARROUSEL}] },
