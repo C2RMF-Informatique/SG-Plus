@@ -363,7 +363,7 @@ Le routage est dans `config/mail-routing.js`. Les adresses se règlent dans le `
 | `MAIL_ACCUEIL` | vide | Perte de badge (en plus de `MAIL_RH`) |
 | `MAIL_EQUIPEMENTS` | vide → `MAIL_DEFAUT` | Mobilier, équipements de bureau |
 | `MAIL_QUAI` | vide → `MAIL_DEFAUT` | Livraison / enlèvement au quai |
-| `MAIL_ACCES` | vide → `MAIL_DEFAUT` | Accès valise, prestataires, clés, accès véhicule |
+| `MAIL_ACCES` | vide → `MAIL_DEFAUT` | Accès valise, clés (armoire à clés), accès véhicule |
 | `MAIL_DEFAUT` | vide | Tout formulaire sans destinataire dédié |
 | `MAIL_TEST` | adresse de l'administrateur | Formulaire « Test d'envoi de mail » |
 

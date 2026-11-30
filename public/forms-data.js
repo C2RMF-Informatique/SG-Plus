@@ -138,12 +138,8 @@ return {
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]},
       arrivee_externe: { title: "Arrivée externe", ref: "AEE", icon: 'doorEnter', externalUrl: 'https://app.proxyclick.com/default', steps: [] },
-      cle_bureau: { title: "Clés", ref: "CLE", icon: 'key', subjectField: 'Site', steps: [
-        { label: "Votre demande", title: "Clés", desc: "Renseignez votre demande", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Numéro de bureau"},{label:"Espace concerné", req:true},{label:"Motif / descriptif du besoin", req:true, type:'textarea'},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] }
-      ]},
-      acces_prestataire: { title: "Autorisation d'accès prestataire ou autre personne extérieure", ref: "APR", icon: 'userPlus', subjectField: 'Site', steps: [
-        { label: "Votre demande", title: "Votre demande", desc: "Décrivez le contexte de l'intervention", type: 'fields', fields: [{label:"Prénom du demandeur", req:true},{label:"Nom du demandeur", req:true},{label:"Date(s) d'intervention", req:true},{label:"Motif de l'accès", req:true},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] },
-        { label: "Les intervenants", title: "Les intervenants", desc: "Identité des personnes externes concernées", type: 'fields', fields: [{label:"Nom complet intervenant 1", req:true},{label:"Société", req:true},{label:"Nom complet intervenant 2 (optionnel)"}] }
+      cle_bureau: { title: "Clés (armoire à clés)", ref: "CLE", icon: 'key', subjectField: 'Site', steps: [
+        { label: "Votre demande", title: "Clés (armoire à clés)", desc: "Renseignez votre demande", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Numéro de bureau"},{label:"Espace concerné", req:true},{label:"Motif / descriptif du besoin", req:true, type:'textarea'},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] }
       ]}
     }
   },

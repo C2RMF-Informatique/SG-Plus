@@ -64,7 +64,6 @@ const ROUTES = {
   'equipements-bureau/mobilier_standard': (a) => (a.equipements.length ? a.equipements : a.defaut),
   'equipements-bureau/equip_specifiques': (a) => (a.equipements.length ? a.equipements : a.defaut),
   'acces-sites/acces_valise': (a) => (a.acces.length ? a.acces : a.defaut),
-  'acces-sites/acces_prestataire': (a) => (a.acces.length ? a.acces : a.defaut),
   'acces-sites/cle_bureau': (a) => (a.acces.length ? a.acces : a.defaut),
   // Formulaire "Badge" : le destinataire dépend du type de demande (étape 1)
   'acces-sites/badge': (a, data) => {
