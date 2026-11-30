@@ -845,3 +845,12 @@ select.wz-input {
   .dir-tree li { flex: 0 0 auto; }
   .dir-new-btn { height: 42px; }
 }
+
+/* Cartes ICOM : sélecteur de site (Paris / Versailles) */
+.cartes-title-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.cartes-site-switch { display: inline-flex; padding: 4px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); }
+.cartes-site-switch button { min-width: 112px; height: 38px; padding: 0 18px; border: 0; border-radius: 999px; background: none; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.cartes-site-switch button:hover:not(.active) { background: var(--surface-2); color: var(--ink); }
+.cartes-site-switch button.active { background: var(--accent); color: #fff; }
+.cartes-site-switch button:focus-visible { outline: none; box-shadow: var(--ring); }
+.cartes-site-name { color: var(--accent); }

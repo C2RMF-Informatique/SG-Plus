@@ -188,14 +188,20 @@
     <!-- Onglet : Cartes ICOM / ICOMOS (réservation, tableau anonyme ; gestion RH / SG) -->
     <div id="cartes-panel" style="display:none;">
       <div class="page-head">
-        <h1 class="page-title">Cartes ICOM et ICOMOS</h1>
+        <div class="cartes-title-row">
+          <h1 class="page-title">Cartes ICOM et ICOMOS</h1>
+          <div class="cartes-site-switch" id="cartes-site-switch" role="tablist" aria-label="Site">
+            <button type="button" role="tab" data-site="paris" class="active" aria-selected="true" data-onclick="cartesSetSite('paris')">Paris</button>
+            <button type="button" role="tab" data-site="versailles" aria-selected="false" data-onclick="cartesSetSite('versailles')">Versailles</button>
+          </div>
+        </div>
         <p class="page-sub" id="cartes-rules">Réservez une carte pour une semaine au plus. Exceptionnellement, une durée plus longue peut être demandée, sous réserve de validation par les RH. Une seule carte à la fois : ICOM ou ICOMOS, pas les deux en même temps.</p>
       </div>
 
       <div class="cartes-layout">
         <section class="cartes-card cartes-board-card" aria-labelledby="cartes-board-title">
           <div class="cartes-board-head">
-            <h2 class="cartes-card-title" id="cartes-board-title">Disponibilités</h2>
+            <h2 class="cartes-card-title" id="cartes-board-title">Disponibilités · <span class="cartes-site-name">Paris</span></h2>
             <div class="cartes-nav">
               <button type="button" class="btn-secondary" data-onclick="cartesShiftWeeks(-1)" aria-label="Semaine précédente">← Précédente</button>
               <button type="button" class="btn-secondary" data-onclick="cartesGoToday()">Aujourd'hui</button>
@@ -216,7 +222,7 @@
 
         <aside class="cartes-side">
           <section class="cartes-card" aria-labelledby="cartes-form-title">
-            <h2 class="cartes-card-title" id="cartes-form-title">Réserver une carte</h2>
+            <h2 class="cartes-card-title" id="cartes-form-title">Réserver une carte · <span class="cartes-site-name">Paris</span></h2>
             <div class="wz-field">
               <label class="wz-field-label" for="cartes-kind">Type de carte</label>
               <select id="cartes-kind" class="wz-input" data-onchange="cartesFormChanged()"></select>
@@ -242,7 +248,7 @@
           </section>
 
           <section class="cartes-card" aria-labelledby="cartes-mine-title">
-            <h2 class="cartes-card-title" id="cartes-mine-title">Mes réservations</h2>
+            <h2 class="cartes-card-title" id="cartes-mine-title">Mes réservations · <span class="cartes-site-name">Paris</span></h2>
             <div id="cartes-mine"></div>
             <details class="cartes-history" id="cartes-history" style="display:none;">
               <summary>Historique <span class="cartes-count" id="cartes-history-count"></span></summary>
@@ -255,7 +261,7 @@
       <section class="cartes-card cartes-manage" id="cartes-manage" style="display:none;" aria-labelledby="cartes-manage-title">
         <div class="cartes-manage-head">
           <div>
-            <h2 class="cartes-card-title" id="cartes-manage-title">Gestion RH / SG</h2>
+            <h2 class="cartes-card-title" id="cartes-manage-title">Gestion RH / SG · <span class="cartes-site-name">Paris</span></h2>
             <p class="wz-hint">Cette section et le nom des emprunteurs dans le tableau ne sont visibles que des RH, du SG et des superAdmin.</p>
           </div>
           <button type="button" class="btn-secondary" data-onclick="cartesRunReminders()">Envoyer maintenant les rappels dus</button>

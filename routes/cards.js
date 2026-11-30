@@ -17,7 +17,7 @@ const express = require('express');
 const { pool } = require('../db/pool');
 const { requireAuth } = require('../middleware/requireAuth');
 const { requireRole } = require('../middleware/requireRole');
-const { KINDS, COMMENT_MAX_LENGTH, rules, validatePeriod, reminderDateFor } = require('../lib/cards');
+const { KINDS, SITES, COMMENT_MAX_LENGTH, rules, validatePeriod, reminderDateFor, parseSite, labelWithSite } = require('../lib/cards');
 const { notifyExtensionRequest, notifyExtensionDecision } = require('../lib/cardExtensionMail');
 const { runReminders } = require('../lib/cardReminders');
 const { parseDate, addDays, closedReason, mondayOf, todayParis } = require('../lib/workdays');
@@ -48,6 +48,7 @@ function present(row) {
   return {
     id: row.id,
     kind: row.kind,
+    site: row.site || 'paris',
     cardLabel: row.label,
     startDate: row.start_date,
     endDate: row.end_date,
@@ -85,8 +86,10 @@ router.get('/board', async (req, res) => {
     }
 
     const manager = isManager(req);
+    const site = parseSite(req.query.site);
     const cards = (await pool.query(
-      `SELECT id, kind, label, active FROM cards ${manager ? '' : 'WHERE active'} ORDER BY kind, id`
+      `SELECT id, kind, label, active FROM cards WHERE site = $1 ${manager ? '' : 'AND active'} ORDER BY kind, id`,
+      [site]
     )).rows;
 
     // user_id sert UNIQUEMENT à calculer « mine » : il n'est jamais renvoyé.
@@ -94,10 +97,10 @@ router.get('/board', async (req, res) => {
     const busy = (await pool.query(
       `SELECT r.id, r.card_id, r.user_id, r.status, ${D('r.start_date')} AS start_date, ${D('r.end_date')} AS end_date,
               u.first_name, u.last_name, u.email
-         FROM card_reservations r JOIN users u ON u.id = r.user_id
-        WHERE r.status IN ${HOLDING} AND r.start_date <= $2::date AND r.end_date >= $1::date
+         FROM card_reservations r JOIN users u ON u.id = r.user_id JOIN cards c ON c.id = r.card_id
+        WHERE c.site = $3 AND r.status IN ${HOLDING} AND r.start_date <= $2::date AND r.end_date >= $1::date
         ORDER BY r.start_date`,
-      [from, to]
+      [from, to, site]
     )).rows;
 
     const byCard = new Map();
@@ -114,6 +117,8 @@ router.get('/board', async (req, res) => {
 
     return res.json({
       today,
+      site,
+      sites: SITES,
       from,
       to,
       days,
@@ -136,7 +141,7 @@ router.get('/mine', async (req, res) => {
   try {
     const today = todayParis();
     const { rows } = await pool.query(
-      `SELECT r.id, c.kind, c.label, ${D('r.start_date')} AS start_date, ${D('r.end_date')} AS end_date,
+      `SELECT r.id, c.kind, c.label, c.site, ${D('r.start_date')} AS start_date, ${D('r.end_date')} AS end_date,
               r.extended, r.reason, r.status, ${D('r.reminder_date')} AS reminder_date,
               r.comment, r.needs_approval, r.decision_note
          FROM card_reservations r JOIN cards c ON c.id = r.card_id
@@ -164,6 +169,7 @@ router.get('/mine', async (req, res) => {
 router.post('/reservations', async (req, res) => {
   const body = req.body || {};
   const kind = String(body.kind || '').toUpperCase();
+  const site = parseSite(body.site);
   const startDate = String(body.startDate || '');
   const endDate = String(body.endDate || '');
   const comment = typeof body.comment === 'string' ? body.comment.replace(/\r\n/g, '\n').trim() : '';
@@ -181,12 +187,12 @@ router.post('/reservations', async (req, res) => {
     // Verrouille les cartes du type : deux réservations simultanées ne peuvent pas
     // obtenir la même carte (la seconde attend, puis voit la première).
     const cards = (await client.query(
-      'SELECT id, label FROM cards WHERE kind = $1 AND active ORDER BY id FOR UPDATE',
-      [kind]
+      'SELECT id, label FROM cards WHERE kind = $1 AND site = $2 AND active ORDER BY id FOR UPDATE',
+      [kind, site]
     )).rows;
     if (cards.length === 0) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: `Aucune carte ${kind} n'est disponible à la réservation pour le moment.` });
+      return res.status(409).json({ error: `Aucune carte ${kind} n'est disponible à la réservation pour le moment à ${SITES[site]}.` });
     }
 
     // Une seule carte à la fois : ICOM OU ICOMOS, jamais les deux sur des périodes qui se
@@ -196,10 +202,10 @@ router.post('/reservations', async (req, res) => {
     const mineOverlap = await client.query(
       `SELECT c.kind, r.status, ${D('r.start_date')} AS start_date, ${D('r.end_date')} AS end_date
          FROM card_reservations r JOIN cards c ON c.id = r.card_id
-        WHERE r.user_id = $1 AND r.status IN ${HOLDING}
+        WHERE r.user_id = $1 AND c.site = $4 AND r.status IN ${HOLDING}
           AND r.start_date <= $3::date AND r.end_date >= $2::date
         ORDER BY r.start_date LIMIT 1`,
-      [req.session.userId, startDate, endDate]
+      [req.session.userId, startDate, endDate, site]
     );
     if (mineOverlap.rows.length > 0) {
       await client.query('ROLLBACK');
@@ -224,7 +230,7 @@ router.post('/reservations', async (req, res) => {
     }
     if (!chosen) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: `Aucune carte ${kind} n'est disponible sur cette période.` });
+      return res.status(409).json({ error: `Aucune carte ${kind} n'est disponible sur cette période à ${SITES[site]}.` });
     }
 
     const status = check.needsApproval ? 'pending' : 'active';
@@ -237,12 +243,12 @@ router.post('/reservations', async (req, res) => {
     );
     await client.query('COMMIT');
 
-    const reservation = present({ ...inserted.rows[0], kind, label: chosen.label });
+    const reservation = present({ ...inserted.rows[0], kind, site, label: chosen.label });
     if (check.needsApproval) {
       const u = (await pool.query('SELECT first_name, last_name, email FROM users WHERE id = $1', [req.session.userId])).rows[0] || {};
       // Sans attendre l'envoi : la demande est enregistrée quoi qu'il arrive
       notifyExtensionRequest({
-        reservationId: reservation.id, kind, label: chosen.label, startDate, endDate, days: check.days, comment,
+        reservationId: reservation.id, kind, label: labelWithSite(chosen.label, site), startDate, endDate, days: check.days, comment,
         borrower: { firstName: u.first_name, lastName: u.last_name, email: u.email || req.session.userEmail },
       }).catch((err) => console.error('[cartes/extension] E-mail RH impossible :', err.message));
     }
@@ -325,23 +331,27 @@ router.post('/reservations/:id/return', async (req, res) => {
 // GET /api/cards/manage — cartes et réservations en cours AVEC l'identité des emprunteurs
 router.get('/manage', requireManager, async (req, res) => {
   try {
+    const site = parseSite(req.query.site);
     const cards = (await pool.query(
       `SELECT c.id, c.kind, c.label, c.active,
               (SELECT COUNT(*)::int FROM card_reservations r WHERE r.card_id = c.id) AS reservation_count
-         FROM cards c ORDER BY c.kind, c.id`
+         FROM cards c WHERE c.site = $1 ORDER BY c.kind, c.id`,
+      [site]
     )).rows;
     const reservations = (await pool.query(
-      `SELECT r.id, c.id AS card_id, c.kind, c.label, ${D('r.start_date')} AS start_date, ${D('r.end_date')} AS end_date,
+      `SELECT r.id, c.id AS card_id, c.kind, c.label, c.site, ${D('r.start_date')} AS start_date, ${D('r.end_date')} AS end_date,
               r.extended, r.reason, r.status, ${D('r.reminder_date')} AS reminder_date, r.reminder_sent_at, r.reminder_status,
               r.comment, r.needs_approval, r.decision_note, r.created_at,
               u.first_name, u.last_name, u.email
          FROM card_reservations r
          JOIN cards c ON c.id = r.card_id
          JOIN users u ON u.id = r.user_id
-        WHERE r.status IN ${HOLDING}
-        ORDER BY r.start_date, r.id`
+        WHERE c.site = $1 AND r.status IN ${HOLDING}
+        ORDER BY r.start_date, r.id`,
+      [site]
     )).rows;
     return res.json({
+      site,
       canApprove: isApprover(req),
       cards: cards.map((c) => ({ id: c.id, kind: c.kind, label: c.label, active: c.active, reservationCount: c.reservation_count })),
       reservations: reservations.map((r) => ({
@@ -363,17 +373,18 @@ router.get('/manage', requireManager, async (req, res) => {
 router.post('/manage/cards', requireManager, async (req, res) => {
   const kind = String((req.body && req.body.kind) || '').toUpperCase();
   const label = String((req.body && req.body.label) || '').replace(/\s+/g, ' ').trim();
+  const site = parseSite(req.body && req.body.site);
   if (!KINDS.includes(kind)) return res.status(400).json({ error: 'Type de carte invalide (ICOM ou ICOMOS).' });
   if (!label || label.length > 60) return res.status(400).json({ error: 'Le nom de la carte est requis (60 caractères maximum).' });
   try {
     const { rows } = await pool.query(
-      'INSERT INTO cards (kind, label) VALUES ($1, $2) RETURNING id, kind, label, active',
-      [kind, label]
+      'INSERT INTO cards (kind, label, site) VALUES ($1, $2, $3) RETURNING id, kind, label, site, active',
+      [kind, label, site]
     );
-    console.log(`[cartes] ${req.session.userEmail} a ajouté la carte ${kind} « ${label} ».`);
+    console.log(`[cartes] ${req.session.userEmail} a ajouté la carte ${kind} « ${label} » (${SITES[site]}).`);
     return res.status(201).json({ card: rows[0] });
   } catch (err) {
-    if (err.code === '23505') return res.status(409).json({ error: 'Une carte porte déjà ce nom pour ce type.' });
+    if (err.code === '23505') return res.status(409).json({ error: 'Une carte porte déjà ce nom pour ce type sur ce site.' });
     console.error('[cartes/add] Erreur :', err);
     return res.status(500).json(FAIL);
   }
@@ -445,13 +456,13 @@ async function decide(req, res, approved) {
     if (rows.length === 0) return res.status(409).json({ error: 'Cette demande a déjà été traitée ou n\'existe plus.' });
     const r = rows[0];
     const info = (await pool.query(
-      `SELECT c.kind, c.label, u.first_name, u.last_name, u.email
+      `SELECT c.kind, c.label, c.site, u.first_name, u.last_name, u.email
          FROM cards c, users u WHERE c.id = $1 AND u.id = $2`,
       [r.card_id, r.user_id]
     )).rows[0] || {};
     console.log(`[cartes] ${req.session.userEmail} a ${approved ? 'accepté' : 'refusé'} la demande de prolongation ${r.id}.`);
     const mail = await notifyExtensionDecision({
-      reservationId: r.id, approved, kind: info.kind, label: info.label, startDate: r.start_date, endDate: r.end_date, note,
+      reservationId: r.id, approved, kind: info.kind, label: labelWithSite(info.label, info.site), startDate: r.start_date, endDate: r.end_date, note,
       borrower: { firstName: info.first_name, lastName: info.last_name, email: info.email },
     }).catch((err) => ({ ok: false, status: 'failed', error: err.message }));
     return res.json({

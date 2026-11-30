@@ -9,7 +9,36 @@
   const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
   const CARD_COL = 190; // largeur de la colonne des noms de cartes (px)
-  const state = { from: null, board: null, mine: [], manage: null, loaded: false, weeks: 0 };
+  // Site affiché (Paris / Versailles) : cartes, tableau, réservations et gestion séparés.
+  // Le dernier site choisi est retenu sur ce navigateur.
+  const SITE_NAMES = { paris: 'Paris', versailles: 'Versailles' };
+  const SITE_KEY = 'sgplus.cartes.site';
+  function savedSite() {
+    try { const v = localStorage.getItem(SITE_KEY); return SITE_NAMES[v] ? v : 'paris'; } catch (e) { return 'paris'; }
+  }
+  const state = { from: null, board: null, mine: [], manage: null, loaded: false, weeks: 0, site: savedSite() };
+  const siteQuery = () => `site=${encodeURIComponent(state.site)}`;
+
+  // Sélecteur Paris / Versailles en haut de l'onglet
+  function renderSiteSwitch() {
+    document.querySelectorAll('#cartes-site-switch [data-site]').forEach((btn) => {
+      const on = btn.dataset.site === state.site;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.cartes-site-name').forEach((el) => { el.textContent = SITE_NAMES[state.site]; });
+  }
+  async function setSite(site) {
+    if (!SITE_NAMES[site] || site === state.site) return;
+    state.site = site;
+    try { localStorage.setItem(SITE_KEY, site); } catch (e) { /* navigation privée : sans mémorisation */ }
+    // Nouvelle vue : on repart d'aujourd'hui, sans sélection ni message de l'autre site
+    state.from = null; state.board = null; state.manage = null; state.pickedCard = '';
+    ['cartes-start', 'cartes-end', 'cartes-comment'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
+    say('cartes-msg', ''); say('cartes-manage-msg', '');
+    renderSiteSwitch();
+    await refresh();
+  }
 
   // ------------------------------------------------------------ dates (AAAA-MM-JJ, sans fuseau)
   const toDate = (s) => new Date(s + 'T12:00:00Z');
@@ -53,7 +82,7 @@
     if (!host || !b) return;
 
     if (b.cards.length === 0) {
-      host.innerHTML = '<div class="admin-empty-state">Aucune carte n\'est encore configurée. Les RH ou le SG peuvent les ajouter.</div>';
+      host.innerHTML = `<div class="admin-empty-state">Aucune carte n'est encore configurée pour le site de ${esc(SITE_NAMES[state.site])}.${b.canManage ? ' Ajoutez-les dans « Gestion RH / SG » ci-dessous.' : ' Les RH ou le SG peuvent les ajouter.'}</div>`;
       return;
     }
 
@@ -136,7 +165,7 @@
 
   async function loadBoard() {
     const weeks = autoWeeks();
-    const { ok, data } = await api('/board' + (state.from ? `?from=${state.from}&weeks=${weeks}` : `?weeks=${weeks}`));
+    const { ok, data } = await api('/board' + (state.from ? `?from=${state.from}&weeks=${weeks}&` : `?weeks=${weeks}&`) + siteQuery());
     if (!ok) {
       const host = document.getElementById('cartes-board');
       if (host) host.innerHTML = '<div class="admin-empty-state">Impossible de charger le tableau.</div>';
@@ -206,11 +235,12 @@
   function renderMine() {
     const host = document.getElementById('cartes-mine');
     if (!host) return;
-    const current = state.mine.filter((r) => isHolding(r.status));
-    const past = state.mine.filter((r) => !isHolding(r.status));
+    const ofSite = state.mine.filter((r) => (r.site || 'paris') === state.site);
+    const current = ofSite.filter((r) => isHolding(r.status));
+    const past = ofSite.filter((r) => !isHolding(r.status));
     host.innerHTML = current.length
       ? `<div class="cartes-res-list">${current.map(mineItem).join('')}</div>`
-      : '<div class="cartes-empty">Aucune réservation en cours.</div>';
+      : `<div class="cartes-empty">Aucune réservation en cours à ${esc(SITE_NAMES[state.site])}.</div>`;
     const history = document.getElementById('cartes-history');
     const list = document.getElementById('cartes-history-list');
     const count = document.getElementById('cartes-history-count');
@@ -292,7 +322,7 @@
     btn.disabled = true;
     say('cartes-msg', 'Réservation en cours…');
     try {
-      const { ok, data } = await post('/reservations', { kind: v.kind, startDate: v.startDate, endDate: v.endDate, comment: v.comment || null });
+      const { ok, data } = await post('/reservations', { site: state.site, kind: v.kind, startDate: v.startDate, endDate: v.endDate, comment: v.comment || null });
       if (!ok) { say('cartes-msg', data.error || 'Réservation impossible.', true); return; }
       const r = data.reservation;
       say('cartes-msg', r.status === 'pending'
@@ -394,7 +424,7 @@
 
   async function loadManage() {
     if (!state.board || !state.board.canManage) return;
-    const { ok, data } = await api('/manage');
+    const { ok, data } = await api('/manage?' + siteQuery());
     if (ok) { state.manage = data; renderManage(); }
   }
 
@@ -423,10 +453,10 @@
   async function addCard() {
     const kind = document.getElementById('cartes-new-kind').value;
     const input = document.getElementById('cartes-new-label');
-    const { ok, data } = await post('/manage/cards', { kind, label: input.value });
+    const { ok, data } = await post('/manage/cards', { site: state.site, kind, label: input.value });
     if (!ok) { say('cartes-manage-msg', data.error || 'Ajout impossible.', true); return; }
     input.value = '';
-    say('cartes-manage-msg', `Carte « ${data.card.label} » ajoutée.`);
+    say('cartes-manage-msg', `Carte « ${data.card.label} » ajoutée à ${SITE_NAMES[state.site]}.`);
     await refresh();
   }
 
@@ -472,6 +502,7 @@
 
   async function open() {
     measureScrollbar();
+    renderSiteSwitch();
     try {
       await refresh();
       state.loaded = true;
@@ -510,6 +541,7 @@
     openCartesTab: open,
     resetCartesTab: reset,
     cartesShiftWeeks: shiftWeeks,
+    cartesSetSite: setSite,
     cartesGoToday: goToday,
     cartesPick: pick,
     cartesFormChanged: () => { state.pickedCard = ''; updateForm(); },
