@@ -367,6 +367,7 @@ Le routage est dans `config/mail-routing.js`. Les adresses se règlent dans le `
 | `MAIL_ACCES` | vide → `MAIL_DEFAUT` | Accès véhicule ; accès valise et clés si `MAIL_SITES` est vide |
 | `MAIL_OEUVRES` | vide → `MAIL_DEFAUT` | Dépôt d'œuvres et objets d'art |
 | `MAIL_CAFE` | vide → `MAIL_DEFAUT` | Événementiel : accueil café, croissants |
+| `MAIL_MENAGE` | vide | Ménage (enlèvement de déchets, ménage non fait) : en plus de `MAIL_TECHNIQUE` |
 | `MAIL_EVENEMENTIEL` | vide → `MAIL_DEFAUT` | Événementiel : matériel d'événementiel et de réunion |
 | `MAIL_DEFAUT` | vide | Tout formulaire sans destinataire dédié |
 | `MAIL_TEST` | adresse de l'administrateur | Formulaire « Test d'envoi de mail » |

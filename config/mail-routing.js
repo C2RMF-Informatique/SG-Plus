@@ -22,6 +22,7 @@
 //   MAIL_OEUVRES      dépôt d'œuvres et objets d'art (régie)
 //   MAIL_CAFE         événementiel : accueil café, croissants
 //   MAIL_EVENEMENTIEL événementiel : matériel d'événementiel et de réunion
+//   MAIL_MENAGE       ménage : en copie, en plus de MAIL_TECHNIQUE (prestataire)
 //   MAIL_DEFAUT       toute demande sans destinataire dédié
 //   MAIL_TEST         formulaire « Test d'envoi de mail » (défaut : adresse-test@example.org)
 //
@@ -49,6 +50,7 @@ function addresses() {
     oeuvres: list(process.env.MAIL_OEUVRES),
     cafe: list(process.env.MAIL_CAFE),
     evenementiel: list(process.env.MAIL_EVENEMENTIEL),
+    menage: list(process.env.MAIL_MENAGE),
     defaut: list(process.env.MAIL_DEFAUT),
     test: list(process.env.MAIL_TEST || 'adresse-test@example.org'),
   };
@@ -68,8 +70,8 @@ const ROUTES = {
   'livraison-envoi/livraison': (a) => a.technique,
   'livraison-envoi/manutention': (a) => a.technique,
   'livraison-envoi/livraison_quai': (a) => (a.quai.length ? a.quai : a.defaut),
-  'menage/menage_general': (a) => a.technique,
-  'menage/menage_non_fait': (a) => a.technique,
+  'menage/menage_general': (a) => [...a.technique, ...a.menage],
+  'menage/menage_non_fait': (a) => [...a.technique, ...a.menage],
   'vehicule/reservation': (a) => a.technique,
   'materiel-pret/pc_portable_reunion': (a) => a.informatique,
   'vehicule/acces_vehicule': (a) => (a.acces.length ? a.acces : a.technique),
