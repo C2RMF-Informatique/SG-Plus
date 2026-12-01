@@ -18,7 +18,7 @@ const { pool } = require('../db/pool');
 const { requireAuth } = require('../middleware/requireAuth');
 const { requireRole } = require('../middleware/requireRole');
 const { KINDS, SITES, COMMENT_MAX_LENGTH, rules, validatePeriod, reminderDateFor, parseSite, labelWithSite } = require('../lib/cards');
-const { notifyExtensionRequest, notifyExtensionDecision } = require('../lib/cardExtensionMail');
+const { notifyExtensionRequest, notifyExtensionDecision, notifyReservation } = require('../lib/cardExtensionMail');
 const { runReminders } = require('../lib/cardReminders');
 const { parseDate, addDays, closedReason, mondayOf, todayParis } = require('../lib/workdays');
 
@@ -244,13 +244,20 @@ router.post('/reservations', async (req, res) => {
     await client.query('COMMIT');
 
     const reservation = present({ ...inserted.rows[0], kind, site, label: chosen.label });
+    // Les RH sont prévenus de chaque réservation : demande de validation au-delà de la
+    // durée habituelle, simple information sinon. Sans attendre l'envoi : la réservation
+    // est enregistrée quoi qu'il arrive.
+    const u = (await pool.query('SELECT first_name, last_name, email FROM users WHERE id = $1', [req.session.userId])).rows[0] || {};
+    const borrower = { firstName: u.first_name, lastName: u.last_name, email: u.email || req.session.userEmail };
+    const label = labelWithSite(chosen.label, site);
     if (check.needsApproval) {
-      const u = (await pool.query('SELECT first_name, last_name, email FROM users WHERE id = $1', [req.session.userId])).rows[0] || {};
-      // Sans attendre l'envoi : la demande est enregistrée quoi qu'il arrive
       notifyExtensionRequest({
-        reservationId: reservation.id, kind, label: labelWithSite(chosen.label, site), startDate, endDate, days: check.days, comment,
-        borrower: { firstName: u.first_name, lastName: u.last_name, email: u.email || req.session.userEmail },
+        reservationId: reservation.id, kind, label, startDate, endDate, days: check.days, comment, borrower,
       }).catch((err) => console.error('[cartes/extension] E-mail RH impossible :', err.message));
+    } else {
+      notifyReservation({
+        reservationId: reservation.id, kind, label, startDate, endDate, comment, borrower,
+      }).catch((err) => console.error('[cartes/reserve] E-mail RH impossible :', err.message));
     }
     return res.status(201).json({ reservation });
   } catch (err) {
