@@ -1049,12 +1049,34 @@ async function logout() {
 // Gestion des formulaires
 // -----------------------------------------------------------------------------
 
+// Pré-remplit les champs qui désignent la personne connectée (propriété `prefill`
+// dans forms-data.js : firstName, lastName ou fullName). Les valeurs restent
+// modifiables ; les champs sur une autre personne (arrivée, départ…) n'ont pas
+// de `prefill` et restent vides.
+function prefillFromAccount(form) {
+  if (!currentUser || !form) return;
+  // « - » = nom inconnu à la création du compte : on ne le recopie pas
+  const clean = (v) => (v && String(v).trim() !== '-' ? String(v).trim() : '');
+  const values = {
+    firstName: clean(currentUser.firstName),
+    lastName: clean(currentUser.lastName),
+    fullName: [clean(currentUser.firstName), clean(currentUser.lastName)].filter(Boolean).join(' '),
+  };
+  form.steps.forEach((step, si) => {
+    (step.fields || []).forEach((f, fi) => {
+      const value = f.prefill && values[f.prefill];
+      if (value) formData[(si + 1) + '-field-' + fi] = value;
+    });
+  });
+}
+
 // Ouvrir un formulaire
 function openForm(formKey) {
   currentFormKey = formKey;
   currentStep = 1;
   formData = {};
   uploadedFiles = {};
+  prefillFromAccount(categoryForms[currentCategoryKey].forms[formKey]);
 
   document.getElementById('menu-view').style.display = 'none';
   document.getElementById('wizard-view').style.display = 'block';

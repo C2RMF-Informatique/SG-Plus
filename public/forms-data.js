@@ -97,12 +97,12 @@ return {
     title: 'Ménage',
     forms: {
       menage_general: { title: "Enlèvement de déchets", ref: "MEN", icon: 'spray', steps: [
-        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true},{label:"Site / bâtiment", req:true}] },
+        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true},{label:"Site / bâtiment", req:true}] },
         { label: "Votre demande", title: "Enlèvement de déchets", desc: "Précisez où se trouvent les déchets à enlever", type: 'fields', fields: [{label:"Emplacement des déchets", req:true},{label:"Précisions complémentaires", type:'textarea'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]},
       menage_non_fait: { title: "Signaler que le ménage n'est pas fait", ref: "MNF", icon: 'spray', steps: [
-        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true}] },
+        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true}] },
         { label: "Votre signalement", title: "Ménage non effectué", desc: "Indiquez où le ménage n'a pas été fait", type: 'fields', fields: [{label:"Site / bâtiment", req:true},{label:"Local / bureau concerné", req:true},{label:"Date du constat", req:true, type:'date'},{label:"Précisions complémentaires", type:'textarea'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]}
@@ -113,10 +113,10 @@ return {
     title: 'Intervention technique',
     forms: {
       ascenseur: { title: "Ascenseur / Monte charges", ref: "ASC", icon: 'stairs', steps: [
-        { label: "Votre demande", title: "Ascenseur / Monte charges", desc: "Décrivez le problème constaté", type: 'mixed', radio: {label:"Site / bâtiment", req:true, options: SITES_PARIS_VERSAILLES}, fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Équipement concerné", req:true, options: ELEVATION_PARIS, when: {step:1, radio:"Paris"}},{label:"Équipement concerné", req:true, options: ELEVATION_VERSAILLES, when: {step:1, radio:"Versailles"}},{label:"Description du problème", req:true, type:'textarea'}] }
+        { label: "Votre demande", title: "Ascenseur / Monte charges", desc: "Décrivez le problème constaté", type: 'mixed', radio: {label:"Site / bâtiment", req:true, options: SITES_PARIS_VERSAILLES}, fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Équipement concerné", req:true, options: ELEVATION_PARIS, when: {step:1, radio:"Paris"}},{label:"Équipement concerné", req:true, options: ELEVATION_VERSAILLES, when: {step:1, radio:"Versailles"}},{label:"Description du problème", req:true, type:'textarea'}] }
       ]},
       intervention: { title: "Demande d'intervention technique", ref: "ITE", icon: 'tool', steps: [
-        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'mixed', radio: {label:"Site", req:true, options: SITES_PARIS_VERSAILLES}, fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true},{label:"Bâtiment", req:true, options: BATIMENTS_PARIS, when: {step:1, radio:"Paris"}},{label:"Bâtiment", req:true, options: BATIMENTS_VERSAILLES, when: {step:1, radio:"Versailles"}}] },
+        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'mixed', radio: {label:"Site", req:true, options: SITES_PARIS_VERSAILLES}, fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true},{label:"Bâtiment", req:true, options: BATIMENTS_PARIS, when: {step:1, radio:"Paris"}},{label:"Bâtiment", req:true, options: BATIMENTS_VERSAILLES, when: {step:1, radio:"Versailles"}}] },
         { label: "Votre demande", title: "Votre demande", desc: "Décrivez l'intervention nécessaire", type: 'mixed', radio: {label:"Domaine concerné", options:["Électricité","Plomberie","Chauffage / climatisation","Autre"]}, fields: [{label:"Description du problème", req:true, type:'textarea'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]}
@@ -127,20 +127,20 @@ return {
     title: 'Accès aux sites',
     forms: {
       badge: { title: "Badge", ref: "BAD", icon: 'badge', subjectField: 'Site', steps: [
-        { label: "Votre demande", title: "Badge", desc: "Indiquez le type de demande et vos coordonnées", type: 'mixed', radio: {label:"Type de demande", req:true, options:["Demande de badge","Modification de badge","Perte de badge"]}, fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] },
+        { label: "Votre demande", title: "Badge", desc: "Indiquez le type de demande et vos coordonnées", type: 'mixed', radio: {label:"Type de demande", req:true, options:["Demande de badge","Modification de badge","Perte de badge"]}, fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] },
         { label: "Demande de badge", title: "Demande de badge", desc: "Précisez le badge souhaité", when: {step:1, radio:"Demande de badge"}, type: 'fields', fields: [{label:"Fonction", req:true},{label:"Espaces à accéder", req:true, type:'textarea'},{label:"Précisions complémentaires", type:'textarea'}] },
         { label: "Modification de badge", title: "Modification de badge", desc: "Précisez les changements à apporter", when: {step:1, radio:"Modification de badge"}, type: 'fields', fields: [{label:"Numéro de badge"},{label:"Nouveau service / fonction"},{label:"Espaces à accéder", req:true, type:'textarea'},{label:"Justification", req:true, type:'textarea'}] },
         { label: "Perte de badge", title: "Déclaration de perte du badge", desc: "Précisez les circonstances", when: {step:1, radio:"Perte de badge"}, type: 'fields', fields: [{label:"Date de la perte", req:true, type:'date'},{label:"Circonstances", type:'textarea'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]},
       acces_valise: { title: "Demande accès valise pour externes", ref: "AVE", icon: 'userPlus', subjectField: 'Site', steps: [
-        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] },
+        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] },
         { label: "Les personnes externes", title: "Les personnes externes", desc: "Identifiez les personnes extérieures concernées", type: 'fields', fields: [{label:"Nombre de personnes externes", req:true},{label:"Noms et sociétés des personnes externes", req:true, type:'textarea'}] },
         { label: "Détail de la demande", title: "Détail de la demande", desc: "Précisez la période et les espaces concernés", type: 'fields', fields: [{label:"Date et heure d'arrivée", req:true},{label:"Date et heure de départ", req:true},{label:"Espaces à accéder", req:true},{label:"Motif", req:true, type:'textarea'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]},
       cle_bureau: { title: "Clés (armoire à clés)", ref: "CLE", icon: 'key', subjectField: 'Site', steps: [
-        { label: "Votre demande", title: "Clés (armoire à clés)", desc: "Renseignez votre demande", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Numéro de bureau"},{label:"Espace concerné", req:true},{label:"Motif / descriptif du besoin", req:true, type:'textarea'},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] }
+        { label: "Votre demande", title: "Clés (armoire à clés)", desc: "Renseignez votre demande", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Numéro de bureau"},{label:"Espace concerné", req:true},{label:"Motif / descriptif du besoin", req:true, type:'textarea'},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] }
       ]},
       arrivee_externe: { title: "Arrivée externe", ref: "AEE", icon: 'doorEnter', externalUrl: 'https://app.proxyclick.com/default', steps: [] }
     }
@@ -150,16 +150,16 @@ return {
     title: 'Livraison, Envoi et Manutention',
     forms: {
       livraison: { title: "Livraison", ref: "LIV", icon: 'truckDelivery', steps: [
-        { label: "Demandeur et livraison", title: "Livraison", desc: "Renseignez les détails de la livraison", type: 'mixed', radio: {label:"Type de livraison", req:true, options:["Courrier","Colis","Palette"]}, fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Lieu de départ de la livraison", req:true},{label:"Date de départ", req:true, type:'date'},{label:"Poids", req:true, options:["Moins de 25 kg","Plus de 25 kg"]}] },
+        { label: "Demandeur et livraison", title: "Livraison", desc: "Renseignez les détails de la livraison", type: 'mixed', radio: {label:"Type de livraison", req:true, options:["Courrier","Colis","Palette"]}, fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Lieu de départ de la livraison", req:true},{label:"Date de départ", req:true, type:'date'},{label:"Poids", req:true, options:["Moins de 25 kg","Plus de 25 kg"]}] },
         { label: "Pièce jointe", title: "Pièce jointe", desc: "Ajoutez un document si nécessaire (20 Mo maximum)", type: 'file-upload', allowed_formats: ['pdf','doc','docx','xls','xlsx','jpg','jpeg','png','tif','tiff'], max_file_size: 20971520, max_files: 1, required: false },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]},
       manutention: { title: "Manutention sur site", ref: "MAN", icon: 'forklift', steps: [
-        { label: "Identité du demandeur", title: "Manutention sur site", desc: "Décrivez le besoin de manutention", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true},{label:"Description du besoin", req:true, type:'textarea'}] },
+        { label: "Identité du demandeur", title: "Manutention sur site", desc: "Décrivez le besoin de manutention", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true},{label:"Description du besoin", req:true, type:'textarea'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]},
       livraison_quai: { title: "Signaler une livraison ou un enlèvement au quai", ref: "LEQ", icon: 'truckLoading', notice: null, documents: ['pdf', 'docx'], steps: [
-        { label: "Identité du demandeur", title: "Signaler une livraison ou un enlèvement au quai", desc: "Renseignez vos coordonnées et le lieu concerné", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Site / emplacement", req:true, options: SITES_LOUVRE_FLORE},{label:"Nature", req:true, options:["Livraison","Enlèvement"]}] },
+        { label: "Identité du demandeur", title: "Signaler une livraison ou un enlèvement au quai", desc: "Renseignez vos coordonnées et le lieu concerné", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Site / emplacement", req:true, options: SITES_LOUVRE_FLORE},{label:"Nature", req:true, options:["Livraison","Enlèvement"]}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]}
     }
@@ -169,11 +169,11 @@ return {
     title: 'Équipements de bureau',
     forms: {
       mobilier_standard: { title: "Mobilier standard", ref: "MST", icon: 'armchair', steps: [
-        { label: "Identité du demandeur", title: "Mobilier standard", desc: "Renseignez vos coordonnées et le mobilier souhaité", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true},{label:"Mobilier souhaité", req:true}] },
+        { label: "Identité du demandeur", title: "Mobilier standard", desc: "Renseignez vos coordonnées et le mobilier souhaité", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true},{label:"Mobilier souhaité", req:true}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]},
       equip_specifiques: { title: "Équipements spécifiques de bureau", ref: "ESB", icon: 'desk', steps: [
-        { label: "Identité du demandeur", title: "Équipements spécifiques de bureau", desc: "Décrivez le besoin particulier", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true},{label:"Description du besoin", req:true, type:'textarea'}] },
+        { label: "Identité du demandeur", title: "Équipements spécifiques de bureau", desc: "Décrivez le besoin particulier", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true},{label:"Description du besoin", req:true, type:'textarea'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]}
     }
@@ -183,7 +183,7 @@ return {
     title: 'Véhicule',
     forms: {
       reservation: { title: "Réservation de véhicule seul", ref: "VEH", icon: 'car', steps: [
-        { label: "Votre demande", title: "Réservation de véhicule seul", desc: "Renseignez les détails de votre réservation", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Date et heure de départ", req:true},{label:"Date et heure de retour", req:true},{label:"Motif du déplacement"}] }
+        { label: "Votre demande", title: "Réservation de véhicule seul", desc: "Renseignez les détails de votre réservation", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Date et heure de départ", req:true},{label:"Date et heure de retour", req:true},{label:"Motif du déplacement"}] }
       ]},
       // Fiche officielle « Demande d'accès véhicule » : le document Word fourni
       // (templates/acces-vehicule.docx) est complété avec ces champs ; le PDF en
@@ -191,7 +191,7 @@ return {
       // des cases servent de clés de correspondance : ne pas les renommer sans
       // adapter lib/documents.js.
       acces_vehicule: { title: "Demande d'accès véhicule", ref: "DAV", icon: 'truck', documentTemplate: 'acces-vehicule', documents: ['docx', 'pdf'], steps: [
-        { label: "Demandeur", title: "Demandeur", desc: "Département : Secrétariat Général / Administration", type: 'fields', fields: [{label:"Demandeur", req:true},{label:"Téléphone mobile"},{label:"Téléphone bureau"},{label:"Date de la demande", req:true, type:'date'}] },
+        { label: "Demandeur", title: "Demandeur", desc: "Département : Secrétariat Général / Administration", type: 'fields', fields: [{label:"Demandeur", req:true, prefill:'fullName'},{label:"Téléphone mobile"},{label:"Téléphone bureau"},{label:"Date de la demande", req:true, type:'date'}] },
         { label: "Intervention", title: "Intervention", desc: "Renseignez la société, le véhicule et le rendez-vous", type: 'fields', fields: [{label:"Nom de la société", req:true},{label:"Immatriculation du véhicule", req:true},{label:"Date de l'intervention", req:true, type:'date'},{label:"Durée"},{label:"Heure de rendez-vous", type:'time'},{label:"Porte accès du véhicule"}] },
         { label: "Types d'intervention", title: "Types d'intervention", desc: "Cochez le ou les types d'intervention", type: 'checklist', items: ["Maintenance", "Prises de vue", "Livraison d'œuvres", "Autres", "Travaux", "Visite", "Livraison"] },
         { label: "Espaces concernés", title: "Espaces concernés", desc: "Cochez le ou les espaces concernés", type: 'checklist', items: ["Laboratoire par saut du loup", "Pavillon de Flore par porte Jaujard", "Laboratoire par VDI", "Pavillon de Flore par VDI"] },
@@ -205,14 +205,14 @@ return {
     title: 'Événementiel',
     forms: {
       accueil_cafe: { title: "Accueil café, croissants", ref: "ACC", icon: 'coffee', steps: [
-        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true}] },
+        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true}] },
         { label: "Lieu et date de l'événement", title: "Lieu et date de l'événement", desc: "Précisez les modalités", type: 'fields', fields: [{label:"Date", req:true, type:'date'},{label:"Lieu", req:true},{label:"Nombre de personnes", req:true}] },
         { label: "Bon de commande et facturation", title: "Bon de commande et facturation", desc: "Sélectionnez les articles souhaités", type: 'checklist', items: ["Café","Thé","Croissants / viennoiseries","Jus de fruits","Eau"] },
         { label: "Facturation", title: "Facturation", desc: "Renseignez l'imputation budgétaire", type: 'fields', fields: [{label:"Code budgétaire / centre de coûts", req:true}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]},
       materiel_evenementiel: { title: "Matériel d'événementiel et de réunion", ref: "MER", icon: 'presentation', steps: [
-        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true}] },
+        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true}] },
         { label: "Lieu et prestation", title: "Lieu et prestation", desc: "Précisez le matériel et le lieu", type: 'mixed', radio: {label:"Matériel souhaité", options:["Vidéoprojecteur","Sonorisation","Mobilier de réunion","Visioconférence"]}, fields: [{label:"Lieu / salle", req:true},{label:"Date", req:true, type:'date'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]}
@@ -223,7 +223,7 @@ return {
     title: 'Matériel de prêt',
     forms: {
       pc_portable_reunion: { title: "PC Portable pour salle de réunion", ref: "PCR", icon: 'laptop', steps: [
-        { label: "Votre demande", title: "PC Portable pour salle de réunion", desc: "Renseignez votre identité et la date du prêt", type: 'fields', fields: [{label:"Nom", req:true},{label:"Prénom", req:true},{label:"Date souhaitée de l'emprunt", req:true, type:'date'}] },
+        { label: "Votre demande", title: "PC Portable pour salle de réunion", desc: "Renseignez votre identité et la date du prêt", type: 'fields', fields: [{label:"Nom", req:true, prefill:'lastName'},{label:"Prénom", req:true, prefill:'firstName'},{label:"Date souhaitée de l'emprunt", req:true, type:'date'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]}
     }
@@ -245,7 +245,7 @@ return {
     title: "Œuvres et objets d'art",
     forms: {
       depot_oeuvres: { title: "Dépôt d'œuvres et objets d'art", ref: "OEA", icon: 'palette', steps: [
-        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true},{label:"Nom", req:true},{label:"Service / direction", req:true},{label:"Description de l'œuvre", req:true, type:'textarea'}] },
+        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true},{label:"Description de l'œuvre", req:true, type:'textarea'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]}
     }
