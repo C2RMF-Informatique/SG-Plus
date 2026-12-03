@@ -530,7 +530,7 @@ Autre méthode, pour une machine qui suit seulement GitHub : `npm run update` (s
 Onglet « Cartes ICOM » : prêt des cartes d'accès aux musées.
 
 - Réservation standard : jusqu'à **7 jours** entre retrait et restitution, confirmée immédiatement.
-- Au-delà : **demande exceptionnelle**, avec un commentaire obligatoire, dans la limite de 91 jours. La carte est bloquée pendant l'attente. Les RH reçoivent un e-mail (adresse `MAIL_RH` et comptes ayant un rôle de `CARDS_APPROVER_ROLES`) et acceptent ou refusent dans la section « Gestion RH / SG ». L'emprunteur est prévenu par e-mail.
+- Au-delà : **demande exceptionnelle**, avec un commentaire obligatoire, dans la limite de 91 jours. La carte est bloquée pendant l'attente. Les RH reçoivent un e-mail sur la boîte `MAIL_RH` uniquement (jamais sur les comptes individuels) ; les comptes ayant un rôle de `CARDS_APPROVER_ROLES` acceptent ou refusent dans la section « Gestion RH / SG ». L'emprunteur est prévenu par e-mail.
 - Une personne ne peut pas détenir une carte ICOM et une carte ICOMOS en même temps sur la même période.
 - Rappel par e-mail 1 jour ouvré avant la restitution (week-ends, jours fériés et `CLOSED_DAYS` exclus).
 - Les cartes se créent dans l'application, par un compte `rh`, `sg` ou `superAdmin`.
