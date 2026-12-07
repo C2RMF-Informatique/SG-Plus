@@ -1253,14 +1253,61 @@ async function renderSuiviLists() {
   const termineesList = document.getElementById('suivi-terminees-list');
   const termineesEmpty = document.getElementById('suivi-terminees-empty');
   
-  const enCours = submittedRequests.filter(r => r.status === 'brouillon' || r.status === 'en_cours' || r.status === 'en_attente_validation' || r.status === 'validee_responsable');
-  const terminees = submittedRequests.filter(r => r.status === 'transmise_budget' || r.status === 'traitee' || r.status === 'annulee' || r.status === 'rejetee');
+  const enCours = submittedRequests.filter(isOpenRequest);
+  const terminees = submittedRequests.filter(isClosedRequest);
   
   enCoursList.innerHTML = enCours.map(renderSuiviCard).join('');
   enCoursEmpty.style.display = enCours.length === 0 ? 'block' : 'none';
   
   termineesList.innerHTML = terminees.map(renderSuiviCard).join('');
   termineesEmpty.style.display = terminees.length === 0 ? 'block' : 'none';
+
+  await renderServiceSuivi();
+}
+
+function isOpenRequest(r) {
+  return r.status === 'brouillon' || r.status === 'en_cours' || r.status === 'en_attente_validation' || r.status === 'validee_responsable';
+}
+function isClosedRequest(r) {
+  return r.status === 'transmise_budget' || r.status === 'traitee' || r.status === 'annulee' || r.status === 'rejetee';
+}
+
+// Comptes RH : demandes adressées au service (arrivées, départs, badges),
+// quel que soit le demandeur. Lecture seule (le traitement se fait par e-mail).
+async function renderServiceSuivi() {
+  const block = document.getElementById('suivi-rh-block');
+  if (!block) return;
+  if (!currentUser || currentUser.role !== 'rh') { block.style.display = 'none'; return; }
+  block.style.display = 'block';
+
+  let list = [];
+  try {
+    const response = await fetch('/api/requests/service');
+    const data = await parseJsonResponse(response);
+    if (response.ok && Array.isArray(data.requests)) {
+      list = data.requests.map(r => ({
+        id: r.id,
+        ref: r.reference,
+        title: r.title,
+        category: r.category_key,
+        date: new Date(r.created_at).toLocaleDateString('fr-FR'),
+        status: r.status,
+        taken: !!r.taken_at,
+        partsDone: Array.isArray(r.parts_done) ? r.parts_done : [],
+        requester: [r.first_name, r.last_name].filter(Boolean).join(' '),
+        scope: 'service',
+      }));
+    }
+  } catch (err) {
+    console.error('Erreur:', err);
+  }
+
+  const fill = (listId, emptyId, items) => {
+    document.getElementById(listId).innerHTML = items.map(renderSuiviCard).join('');
+    document.getElementById(emptyId).style.display = items.length === 0 ? 'block' : 'none';
+  };
+  fill('suivi-rh-en-cours-list', 'suivi-rh-en-cours-empty', list.filter(isOpenRequest));
+  fill('suivi-rh-terminees-list', 'suivi-rh-terminees-empty', list.filter(isClosedRequest));
 }
 
 // Rendre une carte de suivi
@@ -1290,12 +1337,12 @@ function renderSuiviCard(r) {
     <div class="suivi-card-icon">${icon('fileText')}</div>
     <div class="suivi-card-main">
       <div class="suivi-card-title">${escapeHtml(r.title)}</div>
-      <div class="suivi-card-meta">${escapeHtml(categoryTitle(r.category))} · Réf. ${escapeHtml(r.ref)} · ${escapeHtml(r.date)}</div>
+      <div class="suivi-card-meta">${escapeHtml(categoryTitle(r.category))} · Réf. ${escapeHtml(r.ref)} · ${escapeHtml(r.date)}${r.requester ? ' · ' + escapeHtml(r.requester) : ''}</div>
       ${parts ? `<div class="suivi-card-meta suivi-card-parts">✓ ${escapeHtml(parts)}</div>` : ''}
     </div>
     <div class="suivi-card-right">
       <span class="suivi-status ${st.cls}">${escapeHtml(st.label)}</span>
-      <button type="button" class="suivi-card-action" data-onclick="showRequestDetail(${id})">Détail</button>
+      <button type="button" class="suivi-card-action" data-onclick="showRequestDetail(${id}${r.scope === 'service' ? ", 'service'" : ''})">Détail</button>
     </div>
   </div>`;
 }
@@ -1349,7 +1396,7 @@ function renderRequestSections(form, data) {
 }
 
 // Fenêtre de détail d'une demande
-async function showRequestDetail(id) {
+async function showRequestDetail(id, scope) {
   const dialog = document.getElementById('detail-dialog');
   const title = document.getElementById('detail-title');
   const meta = document.getElementById('detail-meta');
@@ -1360,7 +1407,7 @@ async function showRequestDetail(id) {
   if (!dialog.open) dialog.showModal();
 
   try {
-    const response = await fetch('/api/requests/' + encodeURIComponent(id));
+    const response = await fetch('/api/requests/' + (scope === 'service' ? 'service/' : '') + encodeURIComponent(id));
     const data = await readApiJson(response);
     if (!response.ok) throw new Error(data.error || 'Demande introuvable.');
 
@@ -1368,7 +1415,8 @@ async function showRequestDetail(id) {
     const st = displayStatus(r.status, !!r.taken_at, (r.events || []).filter((e) => e.action === 'part_done').map((e) => e.part));
     const form = categoryForms[r.category_key] && categoryForms[r.category_key].forms[r.form_key];
     title.textContent = r.title;
-    meta.textContent = `${categoryTitle(r.category_key)} · Réf. ${r.reference} · ${new Date(r.created_at).toLocaleDateString('fr-FR')} · ${st.label}`;
+    const requester = scope === 'service' ? [r.first_name, r.last_name].filter(Boolean).join(' ') : '';
+    meta.textContent = `${categoryTitle(r.category_key)} · Réf. ${r.reference} · ${new Date(r.created_at).toLocaleDateString('fr-FR')}${requester ? ' · ' + requester : ''} · ${st.label}`;
     body.innerHTML = form
       ? renderRequestSections(form, r.data)
       : '<p class="wz-hint">Le contenu de cette demande ne peut pas être affiché (formulaire retiré).</p>';

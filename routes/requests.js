@@ -6,6 +6,8 @@ const express = require('express');
 const { body, validationResult } = require('express-validator');
 const { pool } = require('../db/pool');
 const { requireAuth } = require('../middleware/requireAuth');
+const { requireRole } = require('../middleware/requireRole');
+const { RH_FORMS } = require('../config/mail-routing');
 const { getForm, validateSubmission } = require('../lib/forms');
 const { notifyRequest } = require('../lib/requestMail');
 const { eventsFor } = require('../lib/requestActions');
@@ -30,6 +32,50 @@ router.get('/', requireAuth, async (req, res) => {
     return res.json({ requests: result.rows });
   } catch (err) {
     console.error('[requests/list] Erreur :', err);
+    return res.status(500).json({ error: 'Une erreur est survenue, veuillez réessayer.' });
+  }
+});
+
+// ---------------------------------------------------------------
+// GET /api/requests/service — Demandes adressées au service RH
+// (arrivées, départs, badges : RH_FORMS), pour les comptes de rôle « rh ».
+// Lecture seule : le traitement se fait toujours depuis l'e-mail.
+// ---------------------------------------------------------------
+const SERVICE_FORMS_SQL = `(r.category_key || '/' || r.form_key) = ANY($1::text[])`;
+
+router.get('/service', requireAuth, requireRole('rh'), async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT r.id, r.reference, r.category_key, r.form_key, r.title, r.status, r.created_at, r.updated_at,
+              r.taken_at, r.treated_at, u.first_name, u.last_name,
+              (SELECT COALESCE(array_agg(e.part ORDER BY e.created_at), '{}') FROM request_events e
+                WHERE e.request_id = r.id AND e.action = 'part_done') AS parts_done
+       FROM requests r JOIN users u ON u.id = r.user_id
+       WHERE ${SERVICE_FORMS_SQL} AND r.status <> 'brouillon'
+       ORDER BY r.created_at DESC`,
+      [RH_FORMS]
+    );
+    return res.json({ requests: result.rows });
+  } catch (err) {
+    console.error('[requests/service] Erreur :', err);
+    return res.status(500).json({ error: 'Une erreur est survenue, veuillez réessayer.' });
+  }
+});
+
+router.get('/service/:id', requireAuth, requireRole('rh'), async (req, res) => {
+  if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ error: 'Demande non trouvée.' });
+  try {
+    const result = await pool.query(
+      `SELECT r.*, u.first_name, u.last_name FROM requests r JOIN users u ON u.id = r.user_id
+        WHERE r.id = $2 AND ${SERVICE_FORMS_SQL} AND r.status <> 'brouillon'`,
+      [RH_FORMS, req.params.id]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Demande non trouvée.' });
+    const request = result.rows[0];
+    request.events = (await eventsFor(request.id))[request.id] || [];
+    return res.json({ request });
+  } catch (err) {
+    console.error('[requests/service/details] Erreur :', err);
     return res.status(500).json({ error: 'Une erreur est survenue, veuillez réessayer.' });
   }
 });

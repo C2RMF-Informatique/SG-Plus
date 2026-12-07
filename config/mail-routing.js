@@ -117,4 +117,8 @@ function deliveriesFor(categoryKey, formKey, data) {
   return split(addresses(), data || {}).map((d) => ({ ...d, to: [...new Set(d.to)] }));
 }
 
-module.exports = { addresses, recipientsFor, deliveriesFor, ROUTES, SPLITS };
+// Formulaires adressés au service RH (voir ROUTES ci-dessus) : ils sont
+// listés aux comptes de rôle « rh » dans « Suivre mes demandes ».
+const RH_FORMS = ['arrivee-depart/arrivee', 'arrivee-depart/depart', 'acces-sites/badge'];
+
+module.exports = { addresses, recipientsFor, deliveriesFor, ROUTES, SPLITS, RH_FORMS };
