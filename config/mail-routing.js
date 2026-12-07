@@ -23,6 +23,8 @@
 //   MAIL_CAFE         événementiel : accueil café, croissants
 //   MAIL_EVENEMENTIEL événementiel : matériel d'événementiel et de réunion
 //   MAIL_MENAGE       ménage : en copie, en plus de MAIL_TECHNIQUE (prestataire)
+//   MAIL_ELECTRICITE  intervention technique, domaine « Électricité » :
+//                     en plus de MAIL_TECHNIQUE
 //   MAIL_DEFAUT       toute demande sans destinataire dédié
 //   MAIL_TEST         formulaire « Test d'envoi de mail » (défaut : adresse-test@example.org)
 //
@@ -51,6 +53,7 @@ function addresses() {
     cafe: list(process.env.MAIL_CAFE),
     evenementiel: list(process.env.MAIL_EVENEMENTIEL),
     menage: list(process.env.MAIL_MENAGE),
+    electricite: list(process.env.MAIL_ELECTRICITE),
     defaut: list(process.env.MAIL_DEFAUT),
     test: list(process.env.MAIL_TEST || 'adresse-test@example.org'),
   };
@@ -66,7 +69,9 @@ const ROUTES = {
   'arrivee-depart/arrivee': (a) => a.rh,
   'arrivee-depart/depart': (a) => a.rh,
   'intervention-technique/ascenseur': (a) => a.technique,
-  'intervention-technique/intervention': (a) => a.technique,
+  // Domaine « Électricité » (étape 2) : MAIL_ELECTRICITE en plus de la boîte technique
+  'intervention-technique/intervention': (a, data) =>
+    data['2-radio'] === 'Électricité' ? [...a.technique, ...a.electricite] : a.technique,
   'livraison-envoi/livraison': (a) => a.technique,
   'livraison-envoi/manutention': (a) => a.technique,
   'livraison-envoi/livraison_quai': (a) => (a.quai.length ? a.quai : a.defaut),

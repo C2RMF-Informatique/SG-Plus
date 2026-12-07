@@ -30,6 +30,8 @@
   // Bâtiments par site (formulaire « Demande d'intervention technique »).
   const BATIMENTS_PARIS = ['Flore', 'Carrousel'];
   const BATIMENTS_VERSAILLES = ['Aile de Paris', 'Aile de Sceaux'];
+  // Niveaux de criticité (formulaire « Demande d'intervention technique »).
+  const CRITICITES = ['Faible', 'Moyen', 'Important', 'Urgent'];
 
 return {
   'arrivee-depart': {
@@ -116,8 +118,8 @@ return {
         { label: "Votre demande", title: "Ascenseur / Monte charges", desc: "Décrivez le problème constaté", type: 'mixed', radio: {label:"Site / bâtiment", req:true, options: SITES_PARIS_VERSAILLES}, fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Équipement concerné", req:true, options: ELEVATION_PARIS, when: {step:1, radio:"Paris"}},{label:"Équipement concerné", req:true, options: ELEVATION_VERSAILLES, when: {step:1, radio:"Versailles"}},{label:"Description du problème", req:true, type:'textarea'}] }
       ]},
       intervention: { title: "Demande d'intervention technique", ref: "ITE", icon: 'tool', steps: [
-        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'mixed', radio: {label:"Site", req:true, options: SITES_PARIS_VERSAILLES}, fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true},{label:"Bâtiment", req:true, options: BATIMENTS_PARIS, when: {step:1, radio:"Paris"}},{label:"Bâtiment", req:true, options: BATIMENTS_VERSAILLES, when: {step:1, radio:"Versailles"}}] },
-        { label: "Votre demande", title: "Votre demande", desc: "Décrivez l'intervention nécessaire", type: 'mixed', radio: {label:"Domaine concerné", options:["Électricité","Plomberie","Chauffage / climatisation","Autre"]}, fields: [{label:"Description du problème", req:true, type:'textarea'}] },
+        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'mixed', radio: {label:"Site", req:true, options: SITES_PARIS_VERSAILLES}, fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true},{label:"Bâtiment", req:true, options: BATIMENTS_PARIS, when: {step:1, radio:"Paris"}},{label:"Bâtiment", req:true, options: BATIMENTS_VERSAILLES, when: {step:1, radio:"Versailles"}},{label:"Localisation (étage, salle, emplacement précis)", req:true}] },
+        { label: "Votre demande", title: "Votre demande", desc: "Décrivez l'intervention nécessaire", type: 'mixed', radio: {label:"Domaine concerné", options:["Électricité","Plomberie","Chauffage / climatisation","Sûreté / SSI (Système de sécurité incendie)","Autre"]}, fields: [{label:"Description du problème", req:true, type:'textarea'},{label:"Niveau de criticité", req:true, options: CRITICITES}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]}
     }
