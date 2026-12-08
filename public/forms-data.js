@@ -206,13 +206,6 @@ return {
   'evenementiel': {
     title: 'Événementiel',
     forms: {
-      accueil_cafe: { title: "Accueil café, croissants", ref: "ACC", icon: 'coffee', steps: [
-        { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true}] },
-        { label: "Lieu et date de l'événement", title: "Lieu et date de l'événement", desc: "Précisez les modalités", type: 'fields', fields: [{label:"Date", req:true, type:'date'},{label:"Lieu", req:true},{label:"Nombre de personnes", req:true}] },
-        { label: "Bon de commande et facturation", title: "Bon de commande et facturation", desc: "Sélectionnez les articles souhaités", type: 'checklist', items: ["Café","Thé","Croissants / viennoiseries","Jus de fruits","Eau"] },
-        { label: "Facturation", title: "Facturation", desc: "Renseignez l'imputation budgétaire", type: 'fields', fields: [{label:"Code budgétaire / centre de coûts", req:true}] },
-        { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
-      ]},
       materiel_evenementiel: { title: "Matériel d'événementiel et de réunion", ref: "MER", icon: 'presentation', steps: [
         { label: "Identité du demandeur", title: "Identité du demandeur", desc: "Renseignez vos coordonnées", type: 'fields', fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true}] },
         { label: "Lieu et prestation", title: "Lieu et prestation", desc: "Précisez le matériel et le lieu", type: 'mixed', radio: {label:"Matériel souhaité", options:["Vidéoprojecteur","Sonorisation","Mobilier de réunion","Visioconférence"]}, fields: [{label:"Lieu / salle", req:true},{label:"Date", req:true, type:'date'}] },

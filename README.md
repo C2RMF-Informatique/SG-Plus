@@ -368,7 +368,6 @@ Le routage est dans `config/mail-routing.js`. Les adresses se règlent dans le `
 | `MAIL_QUAI` | vide → `MAIL_DEFAUT` | Livraison / enlèvement au quai |
 | `MAIL_ACCES` | vide → `MAIL_DEFAUT` | Accès véhicule ; accès valise et clés si `MAIL_SITES` est vide |
 | `MAIL_OEUVRES` | vide → `MAIL_DEFAUT` | Dépôt d'œuvres et objets d'art |
-| `MAIL_CAFE` | vide → `MAIL_DEFAUT` | Événementiel : accueil café, croissants |
 | `MAIL_MENAGE` | vide | Ménage (enlèvement de déchets, ménage non fait) : en plus de `MAIL_TECHNIQUE` |
 | `MAIL_ELECTRICITE` | vide | Intervention technique, domaine « Électricité » : en plus de `MAIL_TECHNIQUE` |
 | `MAIL_EVENEMENTIEL` | vide → `MAIL_DEFAUT` | Événementiel : matériel d'événementiel et de réunion |
