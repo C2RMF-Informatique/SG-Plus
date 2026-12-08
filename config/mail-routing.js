@@ -6,8 +6,13 @@
 // "not_configured" (aucun e-mail ne part) : rien n'est perdu, et on peut
 // renvoyer la notification depuis l'administration une fois l'adresse connue.
 //
-//   MAIL_TECHNIQUE    maintenance, ménage, livraison, manutention, véhicule
+//   MAIL_TECHNIQUE    maintenance, ménage, livraison, manutention, accès véhicule
 //                     (défaut : c2rmf.technique@culture.gouv.fr)
+//   MAIL_VEHICULE     réservation de véhicule : SEUL destinataire s'il est renseigné
+//                     (sinon MAIL_TECHNIQUE)
+//   MAIL_CARTES_VERSAILLES  cartes ICOM / ICOMOS de Versailles (réservations et
+//                     demandes de prolongation) : SEUL destinataire s'il est
+//                     renseigné (sinon MAIL_RH, comme pour Paris)
 //   MAIL_RH           Arrivée/Départ (formulaire complet), demandes de badge
 //                     (défaut : c2rmf.rh@culture.gouv.fr)
 //   MAIL_INFORMATIQUE Arrivée/Départ, partie informatique seulement ;
@@ -54,6 +59,8 @@ function addresses() {
     evenementiel: list(process.env.MAIL_EVENEMENTIEL),
     menage: list(process.env.MAIL_MENAGE),
     electricite: list(process.env.MAIL_ELECTRICITE),
+    vehicule: list(process.env.MAIL_VEHICULE),
+    cartesVersailles: list(process.env.MAIL_CARTES_VERSAILLES),
     defaut: list(process.env.MAIL_DEFAUT),
     test: list(process.env.MAIL_TEST || 'adresse-test@example.org'),
   };
@@ -77,7 +84,7 @@ const ROUTES = {
   'livraison-envoi/livraison_quai': (a) => (a.quai.length ? a.quai : a.defaut),
   'menage/menage_general': (a) => [...a.technique, ...a.menage],
   'menage/menage_non_fait': (a) => [...a.technique, ...a.menage],
-  'vehicule/reservation': (a) => a.technique,
+  'vehicule/reservation': (a) => (a.vehicule.length ? a.vehicule : a.technique),
   'materiel-pret/pc_portable_reunion': (a) => a.informatique,
   'vehicule/acces_vehicule': (a) => (a.acces.length ? a.acces : a.technique),
   'equipements-bureau/mobilier_standard': (a) => (a.equipements.length ? a.equipements : a.defaut),
@@ -126,4 +133,11 @@ function deliveriesFor(categoryKey, formKey, data) {
 // listés aux comptes de rôle « rh » dans « Suivre mes demandes ».
 const RH_FORMS = ['arrivee-depart/arrivee', 'arrivee-depart/depart', 'acces-sites/badge'];
 
-module.exports = { addresses, recipientsFor, deliveriesFor, ROUTES, SPLITS, RH_FORMS };
+// Destinataires des e-mails de cartes ICOM / ICOMOS selon le site de la carte.
+function cardRecipients(site) {
+  const a = addresses();
+  if (site === 'versailles' && a.cartesVersailles.length) return a.cartesVersailles;
+  return a.rh;
+}
+
+module.exports = { addresses, cardRecipients, recipientsFor, deliveriesFor, ROUTES, SPLITS, RH_FORMS };

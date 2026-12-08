@@ -252,11 +252,11 @@ router.post('/reservations', async (req, res) => {
     const label = labelWithSite(chosen.label, site);
     if (check.needsApproval) {
       notifyExtensionRequest({
-        reservationId: reservation.id, kind, label, startDate, endDate, days: check.days, comment, borrower,
+        reservationId: reservation.id, kind, site, label, startDate, endDate, days: check.days, comment, borrower,
       }).catch((err) => console.error('[cartes/extension] E-mail RH impossible :', err.message));
     } else {
       notifyReservation({
-        reservationId: reservation.id, kind, label, startDate, endDate, comment, borrower,
+        reservationId: reservation.id, kind, site, label, startDate, endDate, comment, borrower,
       }).catch((err) => console.error('[cartes/reserve] E-mail RH impossible :', err.message));
     }
     return res.status(201).json({ reservation });

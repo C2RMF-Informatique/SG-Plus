@@ -357,8 +357,10 @@ Le routage est dans `config/mail-routing.js`. Les adresses se règlent dans le `
 
 | Variable | Si absente | Reçoit |
 |---|---|---|
-| `MAIL_TECHNIQUE` | boîte du service (défaut du code) | Ascenseur, intervention technique, ménage, livraison, manutention, réservation de véhicule (et accès véhicule si `MAIL_ACCES` est vide) |
-| `MAIL_RH` | boîte du service (défaut du code) | Arrivée / départ (formulaire complet), badge, demandes exceptionnelles de cartes ICOM |
+| `MAIL_TECHNIQUE` | boîte du service (défaut du code) | Ascenseur, intervention technique, ménage, livraison, manutention, réservation de véhicule si `MAIL_VEHICULE` est vide, accès véhicule si `MAIL_ACCES` est vide |
+| `MAIL_RH` | boîte du service (défaut du code) | Arrivée / départ (formulaire complet), badge, réservations et demandes exceptionnelles de cartes ICOM (Versailles : seulement si `MAIL_CARTES_VERSAILLES` est vide) |
+| `MAIL_VEHICULE` | vide → `MAIL_TECHNIQUE` | Réservation de véhicule : seul destinataire s'il est renseigné |
+| `MAIL_CARTES_VERSAILLES` | vide → `MAIL_RH` | Cartes ICOM / ICOMOS de Versailles (réservations et demandes exceptionnelles) : seul destinataire s'il est renseigné |
 | `MAIL_INFORMATIQUE` | boîte du service (défaut du code) | Arrivée / départ, partie informatique seulement ; prêt de PC portable pour salle de réunion |
 | `MAIL_SITES` | vide | Accès aux sites : badge (avec `MAIL_RH` en plus), accès valise, clés. Si vide : badge → `MAIL_RH` (+ `MAIL_ACCUEIL` en cas de perte), valise et clés → `MAIL_ACCES` |
 | `MAIL_ACCUEIL` | vide | Perte de badge (en plus de `MAIL_RH`), seulement si `MAIL_SITES` est vide |
