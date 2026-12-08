@@ -177,7 +177,7 @@
 
     const rules = document.getElementById('cartes-rules');
     if (rules) {
-      rules.textContent = `Une carte se réserve pour ${data.rules.maxDays === 7 ? 'une semaine' : data.rules.maxDays + ' jours'} au plus. Exceptionnellement, une durée plus longue (${data.rules.maxDaysExceptional / 7} semaines maximum) peut être demandée en la justifiant dans le commentaire, sous réserve de validation par les RH. Une seule carte à la fois : ICOM ou ICOMOS, pas les deux en même temps. Retrait et restitution un jour ouvré ; un rappel vous est envoyé 1 jour ouvré avant la restitution.`;
+      rules.textContent = `Une carte se réserve pour ${data.rules.maxDays === 7 ? 'une semaine' : data.rules.maxDays + ' jours'} au plus. Exceptionnellement, une durée plus longue (${data.rules.maxDaysExceptional / 7} semaines maximum) peut être demandée en la justifiant dans le commentaire, sous réserve de validation par les RH ou le SG. Une seule carte à la fois : ICOM ou ICOMOS, pas les deux en même temps. Retrait et restitution un jour ouvré ; un rappel vous est envoyé 1 jour ouvré avant la restitution.`;
     }
 
     // types de carte proposés (liste fournie par le serveur)
@@ -218,14 +218,14 @@
     const extra = r.needsApproval ? 'Prolongation exceptionnelle' : r.extended ? (REASON_TEXT[r.reason] || 'Durée prolongée') : '';
     const notes = [];
     if (r.status === 'active') notes.push(`Rappel le ${frMid(r.reminderDate)}`);
-    if (r.status === 'pending') notes.push('Carte bloquée pour vous en attendant la décision des RH');
+    if (r.status === 'pending') notes.push('Carte bloquée pour vous en attendant la décision des RH ou du SG');
     return `<article class="cartes-res${isHolding(r.status) ? '' : ' is-closed'}">
       <div class="cartes-res-main">
         <div class="cartes-res-title">${esc(r.cardLabel)} <span class="admin-badge ${STATUS_BADGE[r.status] || 'status-disabled'}">${esc(STATUS_TEXT[r.status] || r.status)}</span></div>
         <div class="cartes-res-meta">${esc(period(r))}</div>
         ${extra || notes.length ? `<div class="cartes-res-meta">${esc([extra, ...notes].filter(Boolean).join(' · '))}</div>` : ''}
         ${commentBlock('Votre commentaire', r.comment)}
-        ${commentBlock('Réponse des RH', r.decisionNote)}
+        ${commentBlock('Réponse du valideur', r.decisionNote)}
       </div>
       ${actions ? `<div class="cartes-res-actions">${actions}</div>` : ''}
     </article>`;
@@ -289,7 +289,7 @@
         hint.classList.add('is-error');
       } else if (days > rules.maxDays) {
         exceptional = true;
-        hint.textContent = `${span} : durée exceptionnelle. Justifiez la demande dans le commentaire ; elle sera soumise à la validation des RH.`;
+        hint.textContent = `${span} : durée exceptionnelle. Justifiez la demande dans le commentaire ; elle sera soumise à la validation des RH ou du SG.`;
         if (!comment) hint.classList.add('is-error');
       } else {
         hint.textContent = span + '.';

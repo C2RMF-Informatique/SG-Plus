@@ -302,7 +302,7 @@ Le `.env` contient des secrets : il n'est **jamais** versionné (`.gitignore`), 
 | `MAIL_TEST_FORM` | absent | Formulaire « Test d'envoi de mail » pour les administrateurs |
 | `CARDS_MAX_DAYS` | absent (7) | Durée d'emprunt standard d'une carte ICOM |
 | `CARDS_MAX_DAYS_EXCEPTIONAL` | absent (91) | Durée maximale d'une demande exceptionnelle |
-| `CARDS_APPROVER_ROLES` | absent (`rh`) | Rôles qui valident les demandes exceptionnelles |
+| `CARDS_APPROVER_ROLES` | absent (`rh,sg`) | Rôles qui valident les demandes exceptionnelles |
 | `CARDS_REMINDER_HOUR` | absent (8) | Heure d'envoi des rappels de restitution |
 | `CLOSED_DAYS` | absent | Fermetures exceptionnelles (AAAA-MM-JJ, séparées par des virgules) |
 | `UPLOAD_DIR` | absent (`uploads/`) | Dossier des pièces jointes |

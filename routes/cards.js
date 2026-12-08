@@ -5,7 +5,7 @@
 //  Les rôles RH, SG et superAdmin gèrent les cartes (/manage/...).
 //  Les demandes exceptionnelles de prolongation (statut « pending ») sont
 //  acceptées ou refusées uniquement par les rôles de CARDS_APPROVER_ROLES
-//  (« rh » par défaut ; en DEV : « rh,superAdmin » pour les tests).
+//  (« rh » et « sg » par défaut ; en DEV : « rh,superAdmin » pour les tests).
 //
 //  ANONYMAT : pour un agent, le tableau (GET /board) ne contient JAMAIS l'identité de
 //  l'emprunteur, ni son identifiant : une réservation d'un autre agent apparaît
