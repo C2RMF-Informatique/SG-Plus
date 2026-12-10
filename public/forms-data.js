@@ -24,6 +24,26 @@
   const BADGE_CATEGORIES = ['Personnel C2RMF', 'Restaurateur(trice)', 'Doctorant & stagiaires', 'Prestataire', 'Autre'];
   const BADGE_DEPARTEMENTS = ['Direction', 'Secrétariat général', 'Recherche', 'Restauration', 'Restauration & recherche', "Archives et nouvelles technologies de l'information", 'Conservation préventive'];
   const BADGE_FILIERES = ['Archéologie', 'Arts décoratifs', 'Arts graphiques', 'Peinture', 'Sculpture'];
+  // Champs du PDF « Demande de badge » (hors type de demande), communs au formulaire
+  // « Arrivée d'un nouvel agent » et au formulaire « Badge ». Les libellés servent de
+  // clés de correspondance dans lib/demandeBadgeDocument.js.
+  const BADGE_PDF_FIELDS = [
+    { label: "Date de fin de validité", type: 'date' },
+    { label: "Accès Flore", req: true, options: BADGE_FLORE },
+    { label: "Accès Laboratoire", req: true, options: BADGE_LABO },
+    { label: "Circulation intérieure 1", options: BADGE_CIRCULATIONS },
+    { label: "Circulation intérieure 2", options: BADGE_CIRCULATIONS },
+    { label: "Circulation intérieure 3", options: BADGE_CIRCULATIONS },
+    { label: "Circulation intérieure 4", options: BADGE_CIRCULATIONS },
+    { label: "Circulation intérieure 5", options: BADGE_CIRCULATIONS },
+    { label: "Circulation intérieure 6", options: BADGE_CIRCULATIONS },
+    { label: "Catégorie de la personne", req: true, options: BADGE_CATEGORIES },
+    { label: "Département (si Personnel C2RMF)", options: BADGE_DEPARTEMENTS },
+    { label: "Filière (si Restaurateur(trice))", options: BADGE_FILIERES },
+    { label: "Référent (si Doctorant & stagiaires)" },
+    { label: "Société (si Prestataire)" },
+    { label: "À préciser (si Autre)" },
+  ];
   // Ascenseurs et monte-charges, par site (formulaire « Ascenseur / Monte charges »).
   const ELEVATION_PARIS = ['Monte-charge Flore', 'Monte-charge Carrousel', 'Ascenseur Carrousel'];
   const ELEVATION_VERSAILLES = ['Monte-charge aile de Sceaux', 'Monte-charge aile de Paris'];
@@ -64,21 +84,7 @@ return {
           // Les libellés servent de clés de correspondance dans lib/demandeBadgeDocument.js.
           { label: "Demande de badge", title: "Demande de badge d'identification", desc: "Le nom et le prénom sont repris de l'étape « Informations sur l'agent concerné »", type: 'fields', fields: [
             { label: "Type de demande", req: true, options: BADGE_TYPES },
-            { label: "Date de fin de validité", type: 'date' },
-            { label: "Accès Flore", req: true, options: BADGE_FLORE },
-            { label: "Accès Laboratoire", req: true, options: BADGE_LABO },
-            { label: "Circulation intérieure 1", options: BADGE_CIRCULATIONS },
-            { label: "Circulation intérieure 2", options: BADGE_CIRCULATIONS },
-            { label: "Circulation intérieure 3", options: BADGE_CIRCULATIONS },
-            { label: "Circulation intérieure 4", options: BADGE_CIRCULATIONS },
-            { label: "Circulation intérieure 5", options: BADGE_CIRCULATIONS },
-            { label: "Circulation intérieure 6", options: BADGE_CIRCULATIONS },
-            { label: "Catégorie de la personne", req: true, options: BADGE_CATEGORIES },
-            { label: "Département (si Personnel C2RMF)", options: BADGE_DEPARTEMENTS },
-            { label: "Filière (si Restaurateur(trice))", options: BADGE_FILIERES },
-            { label: "Référent (si Doctorant & stagiaires)" },
-            { label: "Société (si Prestataire)" },
-            { label: "À préciser (si Autre)" }
+            ...BADGE_PDF_FIELDS
           ] },
           { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
         ]
@@ -128,10 +134,15 @@ return {
   'acces-sites': {
     title: 'Accès aux sites',
     forms: {
-      badge: { title: "Badge", ref: "BAD", icon: 'badge', subjectField: 'Site', steps: [
+      // Demande ou modification : le PDF « Demande de badge » est complété avec les
+      // champs BADGE_PDF_FIELDS, téléchargeable et joint à l'e-mail (pas pour une perte).
+      badge: { title: "Badge", ref: "BAD", icon: 'badge', subjectField: 'Site',
+        documentTemplate: 'demande-badge', documentName: "Demande de badge", documents: ['pdf'], attachToMail: ['pdf'],
+        documentWhen: { step: 1, radio: ["Demande de badge", "Modification de badge"] },
+        steps: [
         { label: "Votre demande", title: "Badge", desc: "Indiquez le type de demande et vos coordonnées", type: 'mixed', radio: {label:"Type de demande", req:true, options:["Demande de badge","Modification de badge","Perte de badge"]}, fields: [{label:"Prénom", req:true, prefill:'firstName'},{label:"Nom", req:true, prefill:'lastName'},{label:"Service / direction", req:true},{label:"Site", req:true, options: SITES_PARIS_VERSAILLES}] },
-        { label: "Demande de badge", title: "Demande de badge", desc: "Précisez le badge souhaité", when: {step:1, radio:"Demande de badge"}, type: 'fields', fields: [{label:"Fonction", req:true},{label:"Espaces à accéder", req:true, type:'textarea'},{label:"Précisions complémentaires", type:'textarea'}] },
-        { label: "Modification de badge", title: "Modification de badge", desc: "Précisez les changements à apporter", when: {step:1, radio:"Modification de badge"}, type: 'fields', fields: [{label:"Numéro de badge"},{label:"Nouveau service / fonction"},{label:"Espaces à accéder", req:true, type:'textarea'},{label:"Justification", req:true, type:'textarea'}] },
+        { label: "Demande de badge", title: "Demande de badge", desc: "Précisez le badge souhaité", when: {step:1, radio:"Demande de badge"}, type: 'fields', fields: [{label:"Fonction", req:true},{label:"Espaces à accéder", type:'textarea'},{label:"Précisions complémentaires", type:'textarea'}, ...BADGE_PDF_FIELDS] },
+        { label: "Modification de badge", title: "Modification de badge", desc: "Précisez les changements à apporter", when: {step:1, radio:"Modification de badge"}, type: 'fields', fields: [{label:"Numéro de badge"},{label:"Nouveau service / fonction"},{label:"Espaces à accéder", type:'textarea'},{label:"Justification", req:true, type:'textarea'}, ...BADGE_PDF_FIELDS] },
         { label: "Perte de badge", title: "Déclaration de perte du badge", desc: "Précisez les circonstances", when: {step:1, radio:"Perte de badge"}, type: 'fields', fields: [{label:"Date de la perte", req:true, type:'date'},{label:"Circonstances", type:'textarea'}] },
         { label: "Validation", title: "Validation", desc: "Vérifiez le récapitulatif avant envoi", type: 'summary' }
       ]},

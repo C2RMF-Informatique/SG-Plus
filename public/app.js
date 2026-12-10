@@ -2061,7 +2061,7 @@ function renderSummaryHtml() {
 
   html += '</div>';
 
-  if (Array.isArray(form.documents) && form.documents.length) {
+  if (Array.isArray(form.documents) && form.documents.length && (!form.documentWhen || stepIsActive({ when: form.documentWhen }))) {
     const names = { pdf: 'PDF', docx: 'Word' };
     html += `<div class="wz-summary-section doc-panel">
       <div class="wz-summary-title">Document complété${form.documentName ? ' : ' + escapeHtml(form.documentName) : ''}</div>

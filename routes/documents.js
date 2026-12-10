@@ -13,7 +13,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { pool } = require('../db/pool');
 const { requireAuth } = require('../middleware/requireAuth');
-const { getForm, validateSubmission, describeSubmission } = require('../lib/forms');
+const { getForm, validateSubmission, describeSubmission, isActive } = require('../lib/forms');
 const { generateDocument } = require('../lib/documents');
 const { buildSubject } = require('../lib/requestMail');
 const { sendEmail, escapeHtml } = require('../utils/mailer');
@@ -50,6 +50,10 @@ async function prepare(req, res, formats) {
   const { errors, clean } = validateSubmission(found.form, req.body.data);
   if (errors.length > 0) {
     res.status(400).json({ error: errors[0], errors });
+    return null;
+  }
+  if (!isActive(found.form.documentWhen, clean)) {
+    res.status(404).json({ error: "Ce document n'est pas disponible pour ce type de demande." });
     return null;
   }
 
