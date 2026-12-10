@@ -236,7 +236,7 @@ return {
   },
 
   // Catégorie de test (visible des administrateurs seulement, voir app.js) : le mail part
-  // uniquement vers MAIL_TEST (par défaut adresse-test@example.org), voir config/mail-routing.js.
+  // uniquement vers MAIL_TEST (fichier .env), voir config/mail-routing.js.
   'test': {
     title: 'Test',
     forms: {

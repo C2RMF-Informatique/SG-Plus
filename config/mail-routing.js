@@ -30,7 +30,7 @@
 //   MAIL_ELECTRICITE  intervention technique, domaine « Électricité » :
 //                     en plus de MAIL_TECHNIQUE
 //   MAIL_DEFAUT       toute demande sans destinataire dédié
-//   MAIL_TEST         formulaire « Test d'envoi de mail » (défaut : adresse-test@example.org)
+//   MAIL_TEST         formulaire « Test d'envoi de mail » (sans valeur : aucun envoi)
 //
 // Objet de chaque e-mail : "<Catégorie> - <Formulaire>"
 //   ex. "Intervention technique - Ascenseur / Monte charges"
@@ -60,7 +60,7 @@ function addresses() {
     vehicule: list(process.env.MAIL_VEHICULE),
     cartesVersailles: list(process.env.MAIL_CARTES_VERSAILLES),
     defaut: list(process.env.MAIL_DEFAUT),
-    test: list(process.env.MAIL_TEST || 'adresse-test@example.org'),
+    test: list(process.env.MAIL_TEST),
   };
 }
 
