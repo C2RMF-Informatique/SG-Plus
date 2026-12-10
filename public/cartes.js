@@ -33,7 +33,7 @@
     state.site = site;
     try { localStorage.setItem(SITE_KEY, site); } catch (e) { /* navigation privée : sans mémorisation */ }
     // Nouvelle vue : on repart d'aujourd'hui, sans sélection ni message de l'autre site
-    state.from = null; state.board = null; state.manage = null; state.pickedCard = '';
+    state.from = null; state.board = null; state.manage = null; state.renaming = null; state.pickedCard = '';
     ['cartes-start', 'cartes-end', 'cartes-comment'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
     say('cartes-msg', ''); say('cartes-manage-msg', '');
     renderSiteSwitch();
@@ -363,14 +363,23 @@
 
     cardsHost.innerHTML = m.cards.length === 0
       ? '<div class="cartes-empty">Aucune carte. Ajoutez la première ci-dessous.</div>'
-      : `<div class="cartes-mcard-list">${m.cards.map((c) => `<div class="cartes-mcard${c.active ? '' : ' is-off'}">
+      : `<div class="cartes-mcard-list">${m.cards.map((c) => (state.renaming === c.id ? `<div class="cartes-mcard is-editing">
+          <form class="cartes-rename" data-card-id="${Number(c.id)}">
+            <span class="cartes-kind-tag">${esc(c.kind)}</span>
+            <input type="text" id="cartes-rename-input" class="wz-input" maxlength="60" value="${esc(c.label)}" aria-label="Nouveau nom de la carte ${esc(c.kind)} ${esc(c.label)}" />
+            <button type="submit" class="admin-submit-btn">Enregistrer</button>
+            <button type="button" class="admin-save-btn" data-onclick="cartesRenameCancel()">Annuler</button>
+            <div class="cartes-rename-error" id="cartes-rename-error" role="alert"></div>
+          </form>
+        </div>` : `<div class="cartes-mcard${c.active ? '' : ' is-off'}">
           <div class="cartes-mcard-name"><span class="cartes-kind-tag">${esc(c.kind)}</span>${esc(c.label)} <span class="admin-badge ${c.active ? 'status-active' : 'status-disabled'}">${c.active ? 'Active' : 'Désactivée'}</span></div>
           <div class="cartes-mcard-actions">
             <button type="button" class="admin-save-btn" data-onclick="cartesRenameCard(${Number(c.id)})">Renommer</button>
             <button type="button" class="admin-save-btn" data-onclick="cartesToggleCard(${Number(c.id)}, ${c.active ? 'false' : 'true'})">${c.active ? 'Désactiver' : 'Réactiver'}</button>
             ${c.reservationCount === 0 ? `<button type="button" class="admin-delete-btn" data-onclick="cartesDeleteCard(${Number(c.id)})">Supprimer</button>` : ''}
           </div>
-        </div>`).join('')}</div>`;
+        </div>`)).join('')}</div>`;
+    bindRenameForm(cardsHost);
 
     const pending = m.reservations.filter((r) => r.status === 'pending');
     const confirmed = m.reservations.filter((r) => r.status !== 'pending');
@@ -469,14 +478,40 @@
     await refresh();
   }
 
-  async function renameCard(id) {
-    const card = ((state.manage && state.manage.cards) || []).find((c) => c.id === Number(id));
-    if (!card) return;
-    const label = window.prompt(`Nouveau nom de la carte ${card.kind} « ${card.label} » :`, card.label);
-    if (label === null || label.trim() === card.label) return;
-    const response = await fetch(`/api/cards/manage/cards/${Number(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
+  // Renommage dans la liste : le nom devient un champ éditable (Entrée = enregistrer, Échap = annuler)
+  function renameCard(id) {
+    state.renaming = Number(id);
+    say('cartes-manage-msg', '');
+    renderManage();
+  }
+
+  function renameCancel() {
+    state.renaming = null;
+    renderManage();
+  }
+
+  function bindRenameForm(host) {
+    const form = host.querySelector('.cartes-rename');
+    if (!form) return;
+    const input = form.querySelector('input');
+    input.focus();
+    input.select();
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); renameCancel(); } });
+    form.addEventListener('submit', (e) => { e.preventDefault(); saveRename(Number(form.dataset.cardId), input, form); });
+  }
+
+  async function saveRename(id, input, form) {
+    const card = ((state.manage && state.manage.cards) || []).find((c) => c.id === id);
+    const label = input.value.replace(/\s+/g, ' ').trim();
+    const error = document.getElementById('cartes-rename-error');
+    if (!label) { error.textContent = 'Le nom de la carte est requis.'; input.focus(); return; }
+    if (card && label === card.label) { renameCancel(); return; }
+    form.querySelectorAll('button, input').forEach((el) => { el.disabled = true; });
+    const response = await fetch(`/api/cards/manage/cards/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
     const data = await readApiJson(response);
-    if (!response.ok) { say('cartes-manage-msg', data.error || 'Renommage impossible.', true); return; }
+    form.querySelectorAll('button, input').forEach((el) => { el.disabled = false; });
+    if (!response.ok) { error.textContent = data.error || 'Renommage impossible.'; input.focus(); return; }
+    state.renaming = null;
     say('cartes-manage-msg', `Carte renommée en « ${data.card.label} ».`);
     await refresh();
   }
@@ -534,7 +569,7 @@
 
   // Déconnexion : plus aucune donnée de l'utilisateur précédent
   function reset() {
-    state.from = null; state.board = null; state.mine = []; state.manage = null; state.loaded = false;
+    state.from = null; state.board = null; state.mine = []; state.manage = null; state.renaming = null; state.loaded = false;
     ['cartes-board', 'cartes-mine', 'cartes-history-list', 'cartes-manage-cards', 'cartes-manage-reservations', 'cartes-manage-pending'].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
     ['cartes-start', 'cartes-end', 'cartes-comment'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
     say('cartes-msg', ''); say('cartes-manage-msg', '');
@@ -566,6 +601,7 @@
     cartesAddCard: addCard,
     cartesToggleCard: toggleCard,
     cartesRenameCard: renameCard,
+    cartesRenameCancel: renameCancel,
     cartesDeleteCard: deleteCard,
     cartesRunReminders: runReminders,
   });

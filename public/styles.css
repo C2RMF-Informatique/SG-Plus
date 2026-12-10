@@ -711,6 +711,12 @@ select.wz-input {
 .cartes-mcard-list { display: grid; gap: 8px; }
 .cartes-mcard { padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
 .cartes-mcard-name { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-weight: 600; min-width: 0; }
+.cartes-mcard.is-editing { border-color: var(--accent); box-shadow: var(--ring); }
+.cartes-rename { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; }
+.cartes-rename .wz-input { flex: 1 1 160px; min-width: 0; height: 36px; }
+.cartes-rename .admin-submit-btn { height: 36px; padding: 0 14px; font-size: 13.5px; }
+.cartes-rename-error { flex-basis: 100%; color: var(--danger, #b42318); font-size: 13px; }
+.cartes-rename-error:empty { display: none; }
 .cartes-kind-tag { font-size: 11px; font-weight: 700; letter-spacing: .03em; color: var(--accent-strong); }
 .cartes-add { grid-template-columns: 110px minmax(0, 1fr) auto; margin-top: 14px; }
 
