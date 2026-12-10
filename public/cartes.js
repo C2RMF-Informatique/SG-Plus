@@ -366,6 +366,7 @@
       : `<div class="cartes-mcard-list">${m.cards.map((c) => `<div class="cartes-mcard${c.active ? '' : ' is-off'}">
           <div class="cartes-mcard-name"><span class="cartes-kind-tag">${esc(c.kind)}</span>${esc(c.label)} <span class="admin-badge ${c.active ? 'status-active' : 'status-disabled'}">${c.active ? 'Active' : 'Désactivée'}</span></div>
           <div class="cartes-mcard-actions">
+            <button type="button" class="admin-save-btn" data-onclick="cartesRenameCard(${Number(c.id)})">Renommer</button>
             <button type="button" class="admin-save-btn" data-onclick="cartesToggleCard(${Number(c.id)}, ${c.active ? 'false' : 'true'})">${c.active ? 'Désactiver' : 'Réactiver'}</button>
             ${c.reservationCount === 0 ? `<button type="button" class="admin-delete-btn" data-onclick="cartesDeleteCard(${Number(c.id)})">Supprimer</button>` : ''}
           </div>
@@ -468,6 +469,18 @@
     await refresh();
   }
 
+  async function renameCard(id) {
+    const card = ((state.manage && state.manage.cards) || []).find((c) => c.id === Number(id));
+    if (!card) return;
+    const label = window.prompt(`Nouveau nom de la carte ${card.kind} « ${card.label} » :`, card.label);
+    if (label === null || label.trim() === card.label) return;
+    const response = await fetch(`/api/cards/manage/cards/${Number(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
+    const data = await readApiJson(response);
+    if (!response.ok) { say('cartes-manage-msg', data.error || 'Renommage impossible.', true); return; }
+    say('cartes-manage-msg', `Carte renommée en « ${data.card.label} ».`);
+    await refresh();
+  }
+
   async function deleteCard(id) {
     if (!window.confirm('Supprimer définitivement cette carte ?')) return;
     const response = await fetch(`/api/cards/manage/cards/${Number(id)}`, { method: 'DELETE' });
@@ -552,6 +565,7 @@
     cartesDecide: decide,
     cartesAddCard: addCard,
     cartesToggleCard: toggleCard,
+    cartesRenameCard: renameCard,
     cartesDeleteCard: deleteCard,
     cartesRunReminders: runReminders,
   });
