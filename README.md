@@ -316,20 +316,20 @@ Après toute modification du `.env` : `touch server.js` pour que le serveur la p
 
 ### 6.1 Ce qu'il faut pour que les e-mails partent
 
-Le serveur envoie par le **relais SMTP du ministère**, `smtp-dmz.culture.fr`, port **25**, sans chiffrement imposé :
+Le serveur envoie par le **relais SMTP du ministère**, `smtp-dmz.culture.fr`, port **25**, sans chiffrement imposé ni authentification. Configuration en place (prod et DEV) :
 
 ```env
 SMTP_HOST=smtp-dmz.culture.fr
 SMTP_PORT=25
 SMTP_SECURE=false
 SMTP_REQUIRE_TLS=false
-SMTP_FROM=<adresse d'expédition du compte de service>
-SMTP_FROM_NAME=SG+
-# Facultatifs : le relais interne accepte les envois sans authentification.
-# Si les deux sont renseignés, le serveur s'authentifie.
-SMTP_USER=…
-SMTP_PASSWORD=…
+SMTP_FROM=<boîte de service d'expédition>   # adresse réelle : dans le .env de la VM
+SMTP_FROM_NAME=SG+                          # « SG+ (DEV) » en DEV
+SMTP_USER=<même boîte que SMTP_FROM>
+SMTP_PASSWORD=                              # vide : pas d'authentification
 ```
+
+L'authentification n'est utilisée que si `SMTP_USER` **et** `SMTP_PASSWORD` sont renseignés. Avec un mot de passe vide, `SMTP_USER` ne sert que d'expéditeur de secours si `SMTP_FROM` est vide.
 
 Conditions :
 
@@ -380,7 +380,9 @@ Le routage est dans `config/mail-routing.js`. Les adresses se règlent dans le `
 
 Règles communes :
 - Objet : `<Catégorie> - <Formulaire>` (ex. « Intervention technique - Ascenseur / Monte charges »), pour permettre des règles de tri. Pour les accès aux sites, le site (Paris / Versailles) est ajouté.
-- « Répondre à » = l'auteur de la demande : répondre à l'e-mail lui écrit directement. L'auteur ne reçoit pas de copie.
+- « Répondre à » = l'auteur de la demande : répondre à l'e-mail lui écrit directement. L'auteur ne reçoit pas de copie de sa demande.
+- Le service traite la demande depuis l'e-mail, sans compte : « Je prends en charge », puis « Marquer comme traitée » (page de confirmation, lien valable `REQUEST_ACTION_TTL_DAYS` jours, 30 par défaut). L'auteur reçoit un e-mail à chaque étape (prise en charge, puis traitée). Pour un e-mail partiel (partie informatique d'une arrivée), le bouton est « Partie faite ».
+- Intervention technique : le niveau de criticité (Faible, Moyen, Important, Urgent) apparaît en pastille de couleur dans l'en-tête et dans le détail de l'e-mail.
 - Si aucune adresse n'est configurée pour un formulaire, ou si l'envoi échoue, la demande est **quand même enregistrée**. Un superAdmin peut renvoyer l'e-mail depuis l'onglet Administration.
 
 ---
@@ -518,8 +520,8 @@ Autre méthode, pour une machine qui suit seulement GitHub : `npm run update` (s
 | `validator` | Traite les demandes des catégories qui lui sont attribuées |
 | `admin` | Administration limitée : consulter les comptes, les désactiver / réactiver |
 | `superAdmin` | Tout : création et modification des comptes et des rôles, valideurs, suivi des demandes, renvoi des e-mails |
-| `rh` | Gestion des cartes ICOM et validation des demandes exceptionnelles |
-| `sg` | Gestion des cartes ICOM |
+| `rh` | Gestion des cartes ICOM et validation des demandes exceptionnelles. Dans « Suivre mes demandes », section « Service RH » : toutes les demandes adressées aux RH (arrivée, départ, badge) |
+| `sg` | Gestion des cartes ICOM et validation des demandes exceptionnelles |
 
 - Création d'un compte par l'agent : uniquement avec une adresse d'un domaine de `ALLOWED_EMAIL_DOMAIN`, vérifiée par e-mail.
 - Premier superAdmin : `npm run create-admin`.
@@ -529,15 +531,16 @@ Autre méthode, pour une machine qui suit seulement GitHub : `npm run update` (s
 
 ## 11. Cartes ICOM / ICOMOS
 
-Onglet « Cartes ICOM » : prêt des cartes d'accès aux musées.
+Onglet « Cartes ICOM » : prêt des cartes d'accès aux musées. Paris et Versailles ont chacun leurs cartes, leur tableau et leur gestion (sélecteur de site dans l'onglet).
 
 - Réservation standard : jusqu'à **7 jours** entre retrait et restitution, confirmée immédiatement.
-- Au-delà : **demande exceptionnelle**, avec un commentaire obligatoire, dans la limite de 91 jours. La carte est bloquée pendant l'attente. Les RH reçoivent un e-mail sur la boîte `MAIL_RH` uniquement (jamais sur les comptes individuels) ; les comptes ayant un rôle de `CARDS_APPROVER_ROLES` acceptent ou refusent dans la section « Gestion RH / SG ». L'emprunteur est prévenu par e-mail.
+- Au-delà : **demande exceptionnelle**, avec un commentaire obligatoire, dans la limite de 91 jours. La carte est bloquée pendant l'attente. Les comptes ayant un rôle de `CARDS_APPROVER_ROLES` (`rh,sg` par défaut) acceptent ou refusent dans la section « Gestion RH / SG », pour les deux sites. L'emprunteur est prévenu par e-mail.
+- E-mails (réservation confirmée, pour information, et demande exceptionnelle) : carte de Paris → boîte `MAIL_RH` uniquement ; carte de Versailles → `MAIL_CARTES_VERSAILLES` uniquement (ou `MAIL_RH` si vide). Jamais les comptes individuels.
 - Une personne ne peut pas détenir une carte ICOM et une carte ICOMOS en même temps sur la même période.
 - Rappel par e-mail 1 jour ouvré avant la restitution (week-ends, jours fériés et `CLOSED_DAYS` exclus).
 - Les cartes se créent dans l'application, par un compte `rh`, `sg` ou `superAdmin`.
 
-En prod, seuls les comptes `rh` valident les demandes exceptionnelles. **Il faut donc au moins un compte `rh`** pour que les demandes puissent être traitées.
+Un compte `rh` ou `sg` peut aujourd'hui valider sa propre demande exceptionnelle.
 
 ---
 
@@ -575,6 +578,10 @@ Bonnes pratiques :
 | 19/11/2026 | Version du build masquée en prod. |
 | 19/11/2026 | **Audit et durcissement de sécurité** : dépendances mises à jour (nodemailer 10.6, multer 2.5, body-parser, proxy-addr, qs), erreurs sans trace technique, `NODE_ENV=production`, session renouvelée à la connexion, réinitialisation de mot de passe durcie, modification des demandes envoyées interdite, `exemple.env` retiré du suivi git. Sauvegarde du `.env` de prod avant modification dans `~/backups/sgplus/`. |
 | 20/11/2026 | Redémarrage de la VM : services relancés à la main ([§4](#4-démarrer-et-arrêter)). |
+| 30/11/2026 | Traitement des demandes depuis l'e-mail du service (prise en charge, traitée, partie faite) et refonte des e-mails. Annuaire des comptes dans l'Administration. |
+| Fin nov. – déb. déc. 2026 | Cartes ICOM : sites Paris et Versailles séparés, e-mail d'information à `MAIL_RH` à chaque réservation. Accès aux sites, ascenseur, intervention technique : choix du site. Routage `MAIL_OEUVRES`, `MAIL_EVENEMENTIEL`, `MAIL_MENAGE`, `MAIL_SITES`. |
+| 03/12/2026 | E-mails RH envoyés à la boîte `MAIL_RH` uniquement (plus aux comptes individuels). Nom et prénom pré-remplis dans les formulaires. |
+| 08/12/2026 | PDF « Demande de badge » toujours joint à l'e-mail RH. Section « Service RH » dans « Suivre mes demandes ». Intervention technique : criticité en couleur, localisation, domaine Sûreté / SSI, électricité aussi vers `MAIL_ELECTRICITE`. E-mail à l'auteur lors de la prise en charge. `MAIL_VEHICULE` et `MAIL_CARTES_VERSAILLES` (seuls destinataires). Rôle `sg` valideur des cartes. Retrait du formulaire « Accueil café, croissants ». Sauvegardes du `.env` de prod avant chaque modification dans `~/backups/sgplus/`. |
 
 Le détail de chaque changement est dans `git log`.
 
@@ -590,7 +597,8 @@ Le détail de chaque changement est dans `git log`.
 - **nginx** : ajouter `server_tokens off;` dans `/etc/nginx/nginx.conf` pour masquer sa version.
 - **Port 3000 en HTTP direct** : à fermer (`HOST=127.0.0.1`) quand tout le monde passe par l'adresse HTTPS.
 - **DEV** : le bouton « TEST » sans mot de passe est accessible depuis le réseau sur le port 3001.
-- **Compte `rh`** à créer en prod pour valider les demandes exceptionnelles de cartes.
+- **Cartes ICOM** : empêcher un valideur (`rh`, `sg`) d'accepter sa propre demande exceptionnelle.
+- **Adresses non renseignées en prod** : `MAIL_EQUIPEMENTS`, `MAIL_ACCES`, `MAIL_DEFAUT` (les demandes concernées sont enregistrées sans e-mail).
 - **Connexion Exchange** : préparée dans le code (`AUTH_MODE=exchange`), non branchée.
 
 ---
