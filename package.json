@@ -11,6 +11,7 @@
     "upgrade-expense-validation": "node db/migrate.js",
     "create-admin": "node db/create-admin.js",
     "dev-db": "node scripts/dev-db.js",
+    "backup": "bash scripts/backup.sh",
     "doctor": "node scripts/doctor.js",
     "update": "bash scripts/update.sh",
     "test-mail": "node scripts/doctor.js --mail",

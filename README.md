@@ -476,7 +476,24 @@ PGPASSWORD=<mot de passe> /usr/lib/postgresql/18/bin/createdb -h 127.0.0.1 -p 54
 PGPASSWORD=<mot de passe> /usr/lib/postgresql/18/bin/pg_restore -h 127.0.0.1 -p 54320 -U postgres -d nestor_restore <fichier>.dump
 ```
 
-Il n'y a **pas de sauvegarde automatique** pour l'instant. Les sauvegardes manuelles sont dans `~/backups/sgplus/`. `npm run update` sauvegarde le `.env` dans `~/.nestor-backups/`.
+Les sauvegardes manuelles sont dans `~/backups/sgplus/`. `npm run update` sauvegarde le `.env` dans `~/.nestor-backups/`.
+
+### 8.4 Sauvegarde automatique
+
+`scripts/backup.sh` (ou `npm run backup` depuis le dossier **prod**) sauvegarde, dans `~/backups/sgplus/auto/` :
+- la base (`sgplus-<date>.dump`, à restaurer avec `pg_restore` comme au §8.3) ; le dump est relu après coup, une sauvegarde illisible fait échouer le script ;
+- les pièces jointes (`sgplus-<date>.uploads.tgz`) ;
+- le `.env` (`sgplus-<date>.env`, contient des secrets : droits 600).
+
+Conservation : 14 jours, plus la sauvegarde du 1er de chaque mois pendant 1 an. Journal : `~/backups/sgplus/auto/backup.log`.
+
+Planification : crontab de `c2rmf-admin` (`crontab -l`), chaque nuit à 02:30 :
+
+```
+30 2 * * * bash "/home/c2rmf-admin/Documents/Portail C2RMF/Nestor-C2-Portail-C2RMF/scripts/backup.sh" >> "$HOME/backups/sgplus/auto/cron.log" 2>&1
+```
+
+Limite : les sauvegardes restent sur le même disque que la VM. Une copie hors de la machine (partage réseau, autre serveur) reste à mettre en place.
 
 ---
 
@@ -582,6 +599,7 @@ Bonnes pratiques :
 | Fin nov. – déb. déc. 2026 | Cartes ICOM : sites Paris et Versailles séparés, e-mail d'information à `MAIL_RH` à chaque réservation. Accès aux sites, ascenseur, intervention technique : choix du site. Routage `MAIL_OEUVRES`, `MAIL_EVENEMENTIEL`, `MAIL_MENAGE`, `MAIL_SITES`. |
 | 03/12/2026 | E-mails RH envoyés à la boîte `MAIL_RH` uniquement (plus aux comptes individuels). Nom et prénom pré-remplis dans les formulaires. |
 | 08/12/2026 | PDF « Demande de badge » toujours joint à l'e-mail RH. Section « Service RH » dans « Suivre mes demandes ». Intervention technique : criticité en couleur, localisation, domaine Sûreté / SSI, électricité aussi vers `MAIL_ELECTRICITE`. E-mail à l'auteur lors de la prise en charge. `MAIL_VEHICULE` et `MAIL_CARTES_VERSAILLES` (seuls destinataires). Rôle `sg` valideur des cartes. Retrait du formulaire « Accueil café, croissants ». Sauvegardes du `.env` de prod avant chaque modification dans `~/backups/sgplus/`. |
+| 14/12/2026 | **Sauvegarde automatique** chaque nuit à 02:30 (`scripts/backup.sh`, crontab) : base, pièces jointes et `.env` dans `~/backups/sgplus/auto/`, 14 jours + 1er du mois pendant 1 an (voir §8.4). |
 
 Le détail de chaque changement est dans `git log`.
 
