@@ -5,7 +5,7 @@ SG+ centralise les demandes internes du C2RMF : arrivées et départs d'agents, 
 Chaque demande est enregistrée en base, puis envoyée par e-mail au service concerné, avec les pièces jointes et, pour certains formulaires, un document PDF ou Word rempli automatiquement.
 
 - Adresse : **https://sgplus.c2rmf.culture.gouv.fr** (réseau interne uniquement)
-- Dépôt : https://github.com/matrxx/SG-Plus — branche de prod `Portail-C2RMF`, branche de développement `dev`
+- Dépôt : https://github.com/C2RMF-Informatique/SG-Plus — branche de prod `prod` (locale `Portail-C2RMF`), branche de développement `dev`
 
 ---
 
@@ -138,8 +138,9 @@ sudo apt install -y postgresql-client-18
 
 ```bash
 mkdir -p ~/Documents/"Portail C2RMF" && cd ~/Documents/"Portail C2RMF"
-git clone -b Portail-C2RMF https://github.com/matrxx/SG-Plus Nestor-C2-Portail-C2RMF
+git clone -b prod https://github.com/C2RMF-Informatique/SG-Plus Nestor-C2-Portail-C2RMF
 cd Nestor-C2-Portail-C2RMF
+git branch -m prod Portail-C2RMF   # nom local de la branche de prod (suit origin/prod)
 npm install
 ```
 
@@ -523,7 +524,7 @@ On développe et on teste dans **DEV**, puis on amène les commits en prod.
    ```
    GitHub demande un utilisateur et un **jeton d'accès personnel** (droit `repo`) à la place du mot de passe. Le SSH vers GitHub est bloqué par le réseau.
 
-Autre méthode, pour une machine qui suit seulement GitHub : `npm run update` (script `scripts/update.sh`). Il récupère la branche `Portail-C2RMF`, sauvegarde et protège le `.env`, lance `npm install` si besoin, puis les migrations.
+Autre méthode, pour une machine qui suit seulement GitHub : `npm run update` (script `scripts/update.sh`). Il récupère la branche `prod` de `C2RMF-Informatique/SG-Plus` dans la branche locale `Portail-C2RMF`, sauvegarde et protège le `.env`, lance `npm install` si besoin, puis les migrations.
 
 **Attention aux fins de ligne** : `public/app.js` et `public/index.html` sont en CRLF. Les éditer avec un outil qui conserve les fins de ligne, sinon tout le fichier apparaît modifié dans git.
 

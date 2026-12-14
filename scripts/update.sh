@@ -7,8 +7,9 @@
 #    lance npm install seulement si package.json a changé, puis les migrations.
 #
 # Variables facultatives :
-#   NESTOR_REPO     adresse du dépôt   (défaut : https://github.com/matrxx/SG-Plus)
-#   NESTOR_BRANCH   branche suivie     (défaut : Portail-C2RMF)
+#   NESTOR_REPO          adresse du dépôt           (défaut : https://github.com/C2RMF-Informatique/SG-Plus)
+#   NESTOR_BRANCH        branche suivie sur GitHub  (défaut : prod)
+#   NESTOR_LOCAL_BRANCH  branche locale             (défaut : Portail-C2RMF)
 #   NESTOR_SKIP_NPM=1   ne lance ni npm install ni la migration (tests)
 #
 # Appel hors du dossier du projet (premier lancement) :
@@ -16,8 +17,10 @@
 
 set -Eeuo pipefail
 
-REPO_URL="${NESTOR_REPO:-https://github.com/matrxx/SG-Plus}"
-BRANCH="${NESTOR_BRANCH:-Portail-C2RMF}"
+REPO_URL="${NESTOR_REPO:-https://github.com/C2RMF-Informatique/SG-Plus}"
+# Branche GitHub (prod) et branche locale (Portail-C2RMF) n'ont pas le même nom.
+BRANCH="${NESTOR_BRANCH:-prod}"
+LOCAL_BRANCH="${NESTOR_LOCAL_BRANCH:-Portail-C2RMF}"
 
 if [ -n "${1:-}" ]; then
   APP_DIR="$1"
@@ -47,7 +50,7 @@ fail() { printf '[update] ERREUR : %s\n' "$*" >&2; exit 1; }
 command -v git >/dev/null 2>&1 || fail "git n'est pas installé. Installez-le avec : sudo apt install git"
 
 say "Dossier : $APP_DIR"
-say "Dépôt   : $REPO_URL (branche $BRANCH)"
+say "Dépôt   : $REPO_URL (branche $BRANCH -> locale $LOCAL_BRANCH)"
 
 # --- Le dépôt répond-il ? (proxy, réseau, droits) -----------------------------
 REACHABLE=0
@@ -108,10 +111,10 @@ if [ ! -d .git ]; then
   CREATED_GIT=1
   git remote add origin "$REPO_URL"
   retry git fetch -q origin "$BRANCH"
-  git symbolic-ref HEAD "refs/heads/$BRANCH"
+  git symbolic-ref HEAD "refs/heads/$LOCAL_BRANCH"
   # "mixed" : l'index prend l'état du dépôt, les fichiers du disque ne bougent pas.
   git reset -q "origin/$BRANCH"
-  git branch -q --set-upstream-to="origin/$BRANCH" "$BRANCH"
+  git branch -q --set-upstream-to="origin/$BRANCH" "$LOCAL_BRANCH"
   git config pull.ff only
   protect_env_files
   # Les fichiers du projet prennent la version GitHub, sauf .env / exemple.env.
@@ -121,7 +124,10 @@ if [ ! -d .git ]; then
   say "Dossier relié à GitHub et mis à jour."
   CHANGED_PKG=1
 else
-  [ "$(git symbolic-ref --short -q HEAD || true)" = "$BRANCH" ] || fail "la branche locale n'est pas $BRANCH (git checkout $BRANCH puis relancez)."
+  [ "$(git symbolic-ref --short -q HEAD || true)" = "$LOCAL_BRANCH" ] || fail "la branche locale n'est pas $LOCAL_BRANCH (git checkout $LOCAL_BRANCH puis relancez)."
+  # Le remote "origin" doit être le dépôt attendu (l'ancien dépôt matrxx/SG-Plus n'est plus suivi).
+  ORIGIN_URL="$(git remote get-url origin 2>/dev/null || true)"
+  [ "${ORIGIN_URL%.git}" = "${REPO_URL%.git}" ] || fail "le remote origin est $ORIGIN_URL au lieu de $REPO_URL (git remote set-url origin $REPO_URL puis relancez)."
   protect_env_files
   retry git fetch -q origin "$BRANCH"
   if [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BRANCH")" ]; then
