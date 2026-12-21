@@ -20,14 +20,29 @@
   const siteQuery = () => `site=${encodeURIComponent(state.site)}`;
 
   // Sélecteur Paris / Versailles en haut de l'onglet
-  function renderSiteSwitch() {
+  // Sélecteur Paris / Versailles : une pastille rouge glisse sous le site choisi.
+  // Tant qu'elle n'a pas pu être mesurée (onglet masqué), le bouton actif garde son propre fond.
+  function placeSiteThumb(animate) {
+    const sw = document.getElementById('cartes-site-switch');
+    const thumb = sw && sw.querySelector('.cartes-site-thumb');
+    const active = sw && sw.querySelector('[data-site].active');
+    if (!thumb || !active || active.offsetWidth === 0) return;
+    if (!animate || !sw.classList.contains('has-thumb')) thumb.style.transition = 'none';
+    thumb.style.width = active.offsetWidth + 'px';
+    thumb.style.transform = `translateX(${active.offsetLeft}px)`;
+    sw.classList.add('has-thumb');
+    if (thumb.style.transition === 'none') { void thumb.offsetWidth; thumb.style.transition = ''; }
+  }
+  function renderSiteSwitch(animate) {
     document.querySelectorAll('#cartes-site-switch [data-site]').forEach((btn) => {
       const on = btn.dataset.site === state.site;
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     document.querySelectorAll('.cartes-site-name').forEach((el) => { el.textContent = SITE_NAMES[state.site]; });
+    placeSiteThumb(animate);
   }
+  window.addEventListener('resize', () => placeSiteThumb(false));
   async function setSite(site) {
     if (!SITE_NAMES[site] || site === state.site) return;
     state.site = site;
@@ -36,8 +51,15 @@
     state.from = null; state.board = null; state.manage = null; state.renaming = null; state.extending = null; state.history = null; state.pages = { res: 1, hist: 1 }; state.pickedCard = '';
     ['cartes-start', 'cartes-end', 'cartes-comment'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
     say('cartes-msg', ''); say('cartes-manage-msg', '');
-    renderSiteSwitch();
-    await refresh();
+    renderSiteSwitch(true);
+    // Le contenu s'estompe pendant le chargement de l'autre site, puis réapparaît en fondu
+    const blocks = ['cartes-layout-main', 'cartes-manage'].map((id) => document.getElementById(id)).filter(Boolean);
+    blocks.forEach((el) => el.classList.add('is-switching'));
+    try {
+      await refresh();
+    } finally {
+      blocks.forEach((el) => el.classList.remove('is-switching'));
+    }
   }
 
   // ------------------------------------------------------------ dates (AAAA-MM-JJ, sans fuseau)
@@ -64,6 +86,8 @@
     el.textContent = message || '';
     el.classList.toggle('is-error', !!isError);
     el.classList.toggle('is-ok', !isError && !!message);
+    // relance le fondu d'apparition même si le même message revient
+    if (message) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
   }
 
   // ------------------------------------------------------------ tableau
@@ -135,7 +159,9 @@
       return `<tr data-kind="${esc(card.kind)}" data-card="${esc(card.label)}"><th scope="row" class="cb-card"><span class="cb-kind">${esc(card.kind)}</span> ${esc(card.label)}${off}</th>${cells}</tr>`;
     }).join('');
 
-    host.innerHTML = `<table class="cartes-board" style="min-width:${CARD_COL + b.days.length * 26}px">
+    const slide = state.boardSlide;
+    state.boardSlide = null;
+    host.innerHTML = `<table class="cartes-board${slide ? ' is-slide-' + slide : ''}" style="min-width:${CARD_COL + b.days.length * 26}px">
       <thead><tr><th class="cb-corner" rowspan="2" scope="col">Carte</th>${head1}</tr><tr>${head2}</tr></thead>
       <tbody>${rows}</tbody></table>`;
     applySelection();
@@ -1018,7 +1044,7 @@
 
   async function open() {
     measureScrollbar();
-    renderSiteSwitch();
+    renderSiteSwitch(); requestAnimationFrame(() => placeSiteThumb(false));
     try {
       await refresh();
       state.loaded = true;
@@ -1031,13 +1057,19 @@
   function shiftWeeks(n) {
     if (!state.from) return;
     state.from = addDays(state.from, 7 * n);
+    state.boardSlide = n > 0 ? 'next' : 'prev';
     loadBoard();
   }
-  function goToday() { state.from = null; loadBoard(); }
+  function goToday() {
+    state.boardSlide = state.from && state.board && state.from > state.board.today ? 'prev' : 'next';
+    state.from = null;
+    loadBoard();
+  }
   // Gestionnaires : aller directement à la semaine d'une date (passée ou à venir)
   function goToDate(input) {
     const value = input && input.value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return;
+    state.boardSlide = state.from && value < state.from ? 'prev' : 'next';
     state.from = value;
     loadBoard();
   }

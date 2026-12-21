@@ -1116,3 +1116,35 @@ button:disabled { cursor: not-allowed; }
 .cartes-pager-btn:disabled { opacity: .35; }
 /* Hauteur des listes paginées : passage d'une page à l'autre sans à-coup */
 .is-height-animating { overflow: hidden; transition: height var(--dur-slow) var(--ease-in-out); }
+
+/* Sélecteur Paris / Versailles : la pastille glisse d'un site à l'autre */
+.cartes-site-switch { position: relative; }
+.cartes-site-thumb {
+  position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: var(--accent);
+  box-shadow: 0 2px 6px rgba(170, 32, 45, 0.25); opacity: 0; pointer-events: none;
+  transition: transform .34s cubic-bezier(.4, 0, .2, 1), width .34s cubic-bezier(.4, 0, .2, 1), opacity .2s ease;
+}
+.cartes-site-switch.has-thumb .cartes-site-thumb { opacity: 1; }
+.cartes-site-switch button { position: relative; z-index: 1; }
+.cartes-site-switch.has-thumb button.active { background: transparent; }
+.cartes-site-switch button { transition: color .3s cubic-bezier(.4, 0, .2, 1), background-color .2s ease, transform .14s ease; }
+.cartes-site-switch button:active { transform: scale(.97); }
+
+/* Changement de site : le contenu s'estompe pendant le chargement puis revient */
+#cartes-layout-main, #cartes-manage { transition: opacity .22s ease; }
+#cartes-layout-main.is-switching, #cartes-manage.is-switching { opacity: .4; pointer-events: none; }
+
+/* Tableau des disponibilités : les semaines glissent dans le sens de la navigation
+   (la colonne des cartes reste fixe) */
+@keyframes cb-in-next { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes cb-in-prev { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+.cartes-board.is-slide-next .cb-day, .cartes-board.is-slide-next .cb-week, .cartes-board.is-slide-next .cb-cell > * { animation: cb-in-next .26s cubic-bezier(.2, .7, .2, 1) both; }
+.cartes-board.is-slide-prev .cb-day, .cartes-board.is-slide-prev .cb-week, .cartes-board.is-slide-prev .cb-cell > * { animation: cb-in-prev .26s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes cb-fade { from { opacity: 0; } to { opacity: 1; } }
+.cartes-board.is-slide-next .cb-cell, .cartes-board.is-slide-prev .cb-cell { animation: cb-fade .22s ease both; }
+
+/* Erreurs de saisie (connexion, mot de passe) : apparition en fondu */
+.field-error { animation: msg-in .22s var(--ease-out) both; }
+
+/* Formulaires en ligne (prolonger, renommer) : ouverture en fondu */
+.cartes-extend, .cartes-rename { animation: details-in .22s var(--ease-out) both; }
