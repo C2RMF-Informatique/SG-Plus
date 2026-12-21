@@ -33,7 +33,7 @@
     state.site = site;
     try { localStorage.setItem(SITE_KEY, site); } catch (e) { /* navigation privée : sans mémorisation */ }
     // Nouvelle vue : on repart d'aujourd'hui, sans sélection ni message de l'autre site
-    state.from = null; state.board = null; state.manage = null; state.renaming = null; state.extending = null; state.history = null; state.pickedCard = '';
+    state.from = null; state.board = null; state.manage = null; state.renaming = null; state.extending = null; state.history = null; state.pages = { res: 1, hist: 1 }; state.pickedCard = '';
     ['cartes-start', 'cartes-end', 'cartes-comment'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
     say('cartes-msg', ''); say('cartes-manage-msg', '');
     renderSiteSwitch();
@@ -536,9 +536,10 @@
         }).join('')}</div>`;
     }
 
+    const resPage = paginate('res', confirmed, RES_PAGE_SIZE);
     resHost.innerHTML = confirmed.length === 0
       ? '<div class="cartes-empty">Aucune réservation en cours.</div>'
-      : `<div class="cartes-res-list">${confirmed.map((r) => {
+      : `<div class="cartes-res-list">${resPage.items.map((r) => {
           const who = `${r.borrower.firstName} ${r.borrower.lastName}`.trim();
           const rem = r.overdue ? '' : extPending(r) ? 'Rappel suspendu (prolongation en attente)' : r.reminderSentAt ? 'Rappel envoyé' : `Rappel prévu le ${frShort(r.reminderDate)}${r.reminderStatus && r.reminderStatus !== 'sent' ? ` (${r.reminderStatus === 'smtp_disabled' ? 'messagerie non configurée' : r.reminderStatus})` : ''}`;
           const extra = [];
@@ -558,7 +559,7 @@
               <button type="button" class="admin-delete-btn" data-onclick="cartesManagerClose('cancel', ${Number(r.id)})">Annuler</button>
             </div>
           </article>`;
-        }).join('')}</div>`;
+        }).join('')}</div>${pagerHtml('res', resPage, 'réservations')}`;
   }
 
   async function loadManage() {
@@ -671,6 +672,61 @@
     await loadManage();
   }
 
+  // ------------------------------------------------------------ pagination (gestion RH / SG)
+  // state.pages[key] = page affichée (1..n). Les pages se recalent si la liste rétrécit.
+  state.pages = { res: 1, hist: 1 };
+  const RES_PAGE_SIZE = 5;
+  const HIST_SIZES = [10, 50, 100];
+  const HIST_SIZE_KEY = 'sgplus.cartes.histSize';
+  state.histSize = (() => {
+    try { const v = Number(localStorage.getItem(HIST_SIZE_KEY)); return HIST_SIZES.includes(v) ? v : 10; } catch (e) { return 10; }
+  })();
+
+  // Découpe `list` pour la page courante de `key` : { items, page, pages, from, to }
+  function paginate(key, list, size) {
+    const pages = Math.max(1, Math.ceil(list.length / size));
+    const page = Math.min(Math.max(1, state.pages[key] || 1), pages);
+    state.pages[key] = page;
+    const start = (page - 1) * size;
+    return { items: list.slice(start, start + size), page, pages, from: list.length ? start + 1 : 0, to: Math.min(start + size, list.length), total: list.length };
+  }
+
+  // Barre de pages : « 11–20 sur 57 », ‹ 1 … 4 5 6 … 9 ›
+  function pagerHtml(key, p, label) {
+    if (p.pages <= 1) return p.total ? `<div class="cartes-pager"><span class="cartes-pager-info">${p.total} ${esc(label)}</span></div>` : '';
+    const nums = [];
+    for (let n = 1; n <= p.pages; n++) {
+      if (n === 1 || n === p.pages || Math.abs(n - p.page) <= 1) nums.push(n);
+      else if (nums[nums.length - 1] !== '…') nums.push('…');
+    }
+    const btn = (n, text, aria, disabled) => `<button type="button" class="cartes-pager-btn${n === p.page && !aria ? ' is-current' : ''}"${disabled ? ' disabled' : ''}${n === p.page && !aria ? ' aria-current="page"' : ''} aria-label="${esc(aria || `Page ${n}`)}" data-onclick="cartesGoPage('${key}', ${n})">${text}</button>`;
+    return `<nav class="cartes-pager" aria-label="Pages">
+      <span class="cartes-pager-info">${p.from}–${p.to} sur ${p.total} ${esc(label)}</span>
+      <div class="cartes-pager-btns">
+        ${btn(p.page - 1, '‹', 'Page précédente', p.page === 1)}
+        ${nums.map((n) => (n === '…' ? '<span class="cartes-pager-gap">…</span>' : btn(n, String(n)))).join('')}
+        ${btn(p.page + 1, '›', 'Page suivante', p.page === p.pages)}
+      </div>
+    </nav>`;
+  }
+
+  function goPage(key, n) {
+    state.pages[key] = n;
+    if (key === 'hist') renderHistory();
+    else renderManage();
+  }
+
+  function setHistSize(select) {
+    const v = Number(select && select.value);
+    if (!HIST_SIZES.includes(v)) return;
+    state.histSize = v;
+    state.pages.hist = 1;
+    try { localStorage.setItem(HIST_SIZE_KEY, String(v)); } catch (e) { /* navigation privée */ }
+    renderHistory();
+  }
+
+  function historyFilter() { state.pages.hist = 1; renderHistory(); }
+
   // ------------------------------------------------------------ historique RH / SG
   const frDateTime = (iso) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
   const parisDay = (iso) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
@@ -761,9 +817,12 @@
       return;
     }
     state.histOpen = state.histOpen || new Set();
+    const histPage = paginate('hist', rows, state.histSize);
+    const sizeSel = document.getElementById('cartes-hist-size');
+    if (sizeSel) sizeSel.value = String(state.histSize);
     host.innerHTML = `<table class="cartes-hist-table">
       <thead><tr><th scope="col">Emprunteur</th><th scope="col">Carte</th><th scope="col">Retrait</th><th scope="col">Restitution prévue</th><th scope="col">Restituée le</th><th scope="col">Durée</th><th scope="col">Statut</th><th scope="col"><span class="sr-only">Détail</span></th></tr></thead>
-      <tbody>${rows.map((r) => {
+      <tbody>${histPage.items.map((r) => {
         const st = histStatus(r, h.today);
         const who = `${r.borrower.lastName || ''} ${r.borrower.firstName || ''}`.trim() || r.borrower.email;
         const open = state.histOpen.has(r.id);
@@ -783,7 +842,7 @@
           <td><span class="admin-badge ${st.badge}">${esc(st.label)}</span>${ext}</td>
           <td class="cartes-hist-chevron" aria-hidden="true">${open ? '▾' : '▸'}</td>
         </tr>${detail}`;
-      }).join('')}</tbody></table>${h.truncated ? '<p class="wz-hint">Seuls les 1000 emprunts les plus récents sont affichés : réduisez la période.</p>' : ''}`;
+      }).join('')}</tbody></table>${pagerHtml('hist', histPage, 'emprunts')}${h.truncated ? '<p class="wz-hint">Seuls les 1000 emprunts les plus récents sont affichés : réduisez la période.</p>' : ''}`;
   }
 
   // Détail d'une ligne : journal daté (qui a fait quoi) et commentaires
@@ -815,6 +874,7 @@
       return;
     }
     state.history = data;
+    state.pages.hist = 1;
     if (from && !from.value) from.value = data.from;
     if (to && !to.value) to.value = data.to;
     renderHistory();
@@ -922,6 +982,9 @@
     cartesDecideInline: decideInline,
     cartesHistoryLoad: loadHistory,
     cartesHistoryRender: renderHistory,
+    cartesHistoryFilter: historyFilter,
+    cartesHistorySize: setHistSize,
+    cartesGoPage: goPage,
     cartesHistoryToggle: historyToggle,
     cartesHistoryExport: historyExport,
     cartesExtendOpen: extendOpen,

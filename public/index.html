@@ -311,13 +311,16 @@
         <div class="cartes-hist" id="cartes-hist">
           <div class="cartes-hist-head">
             <h3 class="cartes-sub-title">Historique des emprunts <span class="cartes-count" id="cartes-hist-count"></span></h3>
-            <button type="button" class="admin-save-btn" data-onclick="cartesHistoryExport()">Exporter (CSV)</button>
+            <div class="cartes-hist-tools">
+              <label class="cartes-hist-size"><span>Afficher</span><select id="cartes-hist-size" class="wz-input" data-onchange="cartesHistorySize(this)"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select><span>par page</span></label>
+              <button type="button" class="admin-save-btn" data-onclick="cartesHistoryExport()">Exporter (CSV)</button>
+            </div>
           </div>
           <div class="cartes-hist-filters">
             <label class="cartes-hist-field"><span>Du</span><input type="date" id="cartes-hist-from" class="wz-input" data-onchange="cartesHistoryLoad()" /></label>
             <label class="cartes-hist-field"><span>Au</span><input type="date" id="cartes-hist-to" class="wz-input" data-onchange="cartesHistoryLoad()" /></label>
-            <label class="cartes-hist-field"><span>Carte</span><select id="cartes-hist-card" class="wz-input" data-onchange="cartesHistoryRender()"></select></label>
-            <label class="cartes-hist-field"><span>Statut</span><select id="cartes-hist-status" class="wz-input" data-onchange="cartesHistoryRender()">
+            <label class="cartes-hist-field"><span>Carte</span><select id="cartes-hist-card" class="wz-input" data-onchange="cartesHistoryFilter()"></select></label>
+            <label class="cartes-hist-field"><span>Statut</span><select id="cartes-hist-status" class="wz-input" data-onchange="cartesHistoryFilter()">
               <option value="">Tous</option>
               <option value="ongoing">En cours</option>
               <option value="late">En retard (non restituée)</option>
@@ -329,7 +332,7 @@
               <option value="cancelled">Annulée</option>
               <option value="refused">Refusée</option>
             </select></label>
-            <label class="cartes-hist-field cartes-hist-search"><span>Personne</span><input type="search" id="cartes-hist-q" class="wz-input" placeholder="Nom ou e-mail" data-oninput="cartesHistoryRender()" /></label>
+            <label class="cartes-hist-field cartes-hist-search"><span>Personne</span><input type="search" id="cartes-hist-q" class="wz-input" placeholder="Nom ou e-mail" data-oninput="cartesHistoryFilter()" /></label>
           </div>
           <div class="cartes-hist-stats" id="cartes-hist-stats"></div>
           <div class="cartes-hist-table-wrap" id="cartes-hist-table"></div>
