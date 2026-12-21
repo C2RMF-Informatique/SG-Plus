@@ -457,6 +457,9 @@ Les fichiers `db/migrations/NNN_*.sql` sont joués dans l'ordre par `npm run mig
 | `004_roles_rh_sg.sql` | Rôles `rh` et `sg` |
 | `005_cards.sql` | Cartes ICOM / ICOMOS, réservations, rappels |
 | `006_card_extension_requests.sql` | Commentaire et demandes exceptionnelles de prolongation |
+| `007_request_actions.sql` | Actions sur les demandes (prise en charge, traitement) |
+| `008_card_sites.sql` | Cartes par site (Paris, Versailles) |
+| `009_card_extensions_history.sql` | Prolongation d'un emprunt en cours (même carte), journal des réservations pour l'historique RH |
 
 Règle : **toujours sauvegarder la base de prod avant une migration.**
 
@@ -601,6 +604,7 @@ Bonnes pratiques :
 | 03/12/2026 | E-mails RH envoyés à la boîte `MAIL_RH` uniquement (plus aux comptes individuels). Nom et prénom pré-remplis dans les formulaires. |
 | 08/12/2026 | PDF « Demande de badge » toujours joint à l'e-mail RH. Section « Service RH » dans « Suivre mes demandes ». Intervention technique : criticité en couleur, localisation, domaine Sûreté / SSI, électricité aussi vers `MAIL_ELECTRICITE`. E-mail à l'auteur lors de la prise en charge. `MAIL_VEHICULE` et `MAIL_CARTES_VERSAILLES` (seuls destinataires). Rôle `sg` valideur des cartes. Retrait du formulaire « Accueil café, croissants ». Sauvegardes du `.env` de prod avant chaque modification dans `~/backups/sgplus/`. |
 | 14/12/2026 | **Sauvegarde automatique** chaque nuit à 02:30 (`scripts/backup.sh`, crontab) : base, pièces jointes et `.env` dans `~/backups/sgplus/auto/`, 14 jours + 1er du mois pendant 1 an (voir §8.4). |
+| 21/12/2026 | **Cartes ICOM** : bouton « Prolonger » sur l'emprunt en cours (même carte ; au-delà d'une semaine au total, validation RH / SG et carte bloquée en attendant). Une carte non restituée reste bloquée après la date prévue (« en retard »). Décisions RH / SG sans boîte de dialogue. Historique des emprunts pour les RH / SG (filtres, journal de chaque emprunt, export CSV). Type de carte modifiable tant qu'elle n'a jamais été réservée. Migration 009. |
 
 Le détail de chaque changement est dans `git log`.
 

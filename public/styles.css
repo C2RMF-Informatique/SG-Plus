@@ -860,3 +860,66 @@ select.wz-input {
 .cartes-site-switch button.active { background: var(--accent); color: #fff; }
 .cartes-site-switch button:focus-visible { outline: none; box-shadow: var(--ring); }
 .cartes-site-name { color: var(--accent); }
+
+/* Cartes ICOM : prolongation, retard, décision intégrée, historique RH --------- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.cartes-board .cb-cell.is-late { background: repeating-linear-gradient(135deg, var(--danger) 0 6px, #C2463F 6px 12px); }
+.cartes-board .cb-cell.is-mine.is-late { background: repeating-linear-gradient(135deg, var(--danger-bg) 0 5px, #F3C9C4 5px 10px); }
+.cartes-res.is-late { border-color: var(--danger); box-shadow: inset 3px 0 0 var(--danger); }
+
+.cartes-extend { margin-top: 12px; padding: 12px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--surface); box-shadow: var(--ring); display: grid; gap: 8px; }
+.cartes-extend-row { display: grid; gap: 4px; }
+.cartes-extend .wz-input[type="date"] { max-width: 220px; height: 38px; }
+.cartes-extend-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cartes-extend .admin-submit-btn { height: 36px; padding: 0 14px; font-size: 13.5px; }
+.cartes-extend .cartes-hint { margin: 0; }
+
+.cartes-decide { margin-top: 10px; display: grid; gap: 8px; }
+.cartes-decide-note { min-height: 0; font-size: 13.5px; }
+.cartes-decide-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cartes-decide .admin-submit-btn { height: 36px; padding: 0 14px; font-size: 13.5px; }
+
+.cartes-rename-kind { flex: 0 0 auto; width: auto; height: 36px; padding-right: 28px; }
+.cartes-cards-hint { margin-top: 10px; font-size: 12.5px; }
+
+.cartes-hist { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
+.cartes-hist-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cartes-hist-head .cartes-sub-title { margin: 0; }
+.cartes-hist-filters { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 14px; align-items: flex-end; }
+.cartes-hist-field { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.cartes-hist-field .wz-input { height: 38px; min-width: 0; }
+.cartes-hist-field select.wz-input { min-width: 150px; }
+.cartes-hist-search { flex: 1 1 200px; }
+.cartes-hist-stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 12px; }
+.cartes-hist-stat { display: grid; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); min-width: 110px; }
+.cartes-hist-stat-v { font-size: 18px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cartes-hist-stat-l { font-size: 12.5px; color: var(--ink-3); }
+.cartes-hist-stat.is-bad { border-color: var(--danger); background: var(--danger-bg); }
+.cartes-hist-stat.is-bad .cartes-hist-stat-v { color: var(--danger); }
+.cartes-hist-stat.is-warn { border-color: var(--warn); background: var(--warn-bg); }
+.cartes-hist-stat.is-warn .cartes-hist-stat-v { color: var(--warn); }
+.cartes-hist-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.cartes-hist-table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 820px; }
+.cartes-hist-table th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-3); padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cartes-hist-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--ink); }
+.cartes-hist-table td:nth-child(3), .cartes-hist-table td:nth-child(4), .cartes-hist-table td:nth-child(5), .cartes-hist-table td:nth-child(6) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cartes-hist-row { cursor: pointer; }
+.cartes-hist-row:hover, .cartes-hist-row:focus-visible { background: var(--surface-2); outline: none; }
+.cartes-hist-row.is-open { background: var(--surface-2); }
+.cartes-hist-row.is-late td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+.cartes-hist-row .admin-badge { white-space: nowrap; }
+.cartes-hist-who { display: block; font-weight: 600; }
+.cartes-hist-sub { display: block; font-size: 12px; color: var(--ink-3); }
+.cartes-hist-chevron { width: 24px; color: var(--ink-3); text-align: center; }
+.cartes-hist-table tr:last-child td { border-bottom: 0; }
+.cartes-hist-detail td { background: var(--surface-2); padding: 4px 16px 16px 28px; }
+.cartes-tl { list-style: none; margin: 6px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--line-strong); display: grid; gap: 8px; }
+.cartes-tl li { position: relative; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.cartes-tl li::before { content: ''; position: absolute; left: -20px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
+.cartes-tl-at { color: var(--ink-3); font-variant-numeric: tabular-nums; min-width: 128px; }
+.cartes-tl-what { color: var(--ink); }
+.cartes-tl-by { color: var(--ink-3); }
+.cartes-tl-note { flex-basis: 100%; color: var(--ink-2); font-style: italic; white-space: pre-line; }
+@media (max-width: 640px) {
+  .cartes-hist-field, .cartes-hist-field select.wz-input { flex: 1 1 140px; }
+}

@@ -33,7 +33,7 @@
     state.site = site;
     try { localStorage.setItem(SITE_KEY, site); } catch (e) { /* navigation privée : sans mémorisation */ }
     // Nouvelle vue : on repart d'aujourd'hui, sans sélection ni message de l'autre site
-    state.from = null; state.board = null; state.manage = null; state.renaming = null; state.pickedCard = '';
+    state.from = null; state.board = null; state.manage = null; state.renaming = null; state.extending = null; state.history = null; state.pickedCard = '';
     ['cartes-start', 'cartes-end', 'cartes-comment'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
     say('cartes-msg', ''); say('cartes-manage-msg', '');
     renderSiteSwitch();
@@ -71,6 +71,8 @@
     if (!day.working) return { cls: 'is-closed', label: 'fermé' + (day.closedReason ? ` (${day.closedReason.toLowerCase()})` : '') };
     const busy = (card.busy || []).find((b) => b.start <= day.date && b.end >= day.date);
     if (busy && busy.pending) return { cls: 'is-pending', label: busy.mine ? 'ma demande, en attente de validation RH' : 'en attente de validation RH' };
+    if (busy && busy.mine && busy.extensionPending && day.date > busy.plannedEnd) return { cls: 'is-pending', label: 'ma prolongation, en attente de validation' };
+    if (busy && busy.mine && busy.overdue && day.date > busy.plannedEnd) return { cls: 'is-mine is-late', label: 'ma réservation, restitution en retard' };
     if (busy) return busy.mine ? { cls: 'is-mine', label: 'ma réservation' } : { cls: 'is-busy', label: 'indisponible' };
     if (day.date < today) return { cls: 'is-past', label: 'passé' };
     return { cls: 'is-free', label: 'disponible' };
@@ -107,8 +109,13 @@
           let j = i;
           while (j + 1 < b.days.length && b.days[j + 1].date <= held.end) j++;
           const who = `${held.borrower.firstName} ${held.borrower.lastName}`.trim();
-          const title = `${card.label} : ${who} (${held.borrower.email}), du ${frShort(held.start)} au ${frShort(held.end)}${held.pending ? ' — en attente de validation RH' : ''}`;
-          cellList.push(`<td class="cb-cell cb-span ${held.pending ? 'is-pending' : held.mine ? 'is-mine' : 'is-busy'}" colspan="${j - i + 1}" title="${esc(title)}" aria-label="${esc(title)}"><span class="cb-name">${esc(who)}</span></td>`);
+          const notes = [];
+          if (held.pending) notes.push('en attente de validation RH');
+          if (held.extensionPending) notes.push(`prolongation demandée jusqu'au ${frShort(held.extensionPending)}, en attente de validation`);
+          if (held.overdue) notes.push(`restitution prévue le ${frShort(held.plannedEnd)} : en retard`);
+          const title = `${card.label} : ${who} (${held.borrower.email}), du ${frShort(held.start)} au ${frShort(held.plannedEnd || held.end)}${notes.length ? ' — ' + notes.join(' — ') : ''}`;
+          const cls = held.pending || held.extensionPending ? 'is-pending' : held.overdue ? 'is-late' : held.mine ? 'is-mine' : 'is-busy';
+          cellList.push(`<td class="cb-cell cb-span ${cls}" colspan="${j - i + 1}" title="${esc(title)}" aria-label="${esc(title)}"><span class="cb-name">${esc(who)}${held.overdue ? ' · en retard' : held.extensionPending ? ' · prolongation ?' : ''}</span></td>`);
           i = j;
           continue;
         }
@@ -211,24 +218,62 @@
   };
 
   // Une réservation de « Mes réservations » (en cours ou historique)
+  const extPending = (r) => !!(r.extension && r.extension.status === 'pending');
+  const statusBadge = (r) => (r.overdue
+    ? '<span class="admin-badge status-expired">En retard</span>'
+    : `<span class="admin-badge ${STATUS_BADGE[r.status] || 'status-disabled'}">${esc(STATUS_TEXT[r.status] || r.status)}</span>`)
+    + (extPending(r) ? ' <span class="admin-badge status-pending">Prolongation en attente</span>' : '');
+
   function mineItem(r) {
-    const actions = r.canCancel
-      ? `<button type="button" class="admin-delete-btn" data-onclick="cartesCancel(${Number(r.id)})">${r.status === 'pending' ? 'Annuler la demande' : 'Annuler'}</button>`
-      : r.canReturn ? `<button type="button" class="admin-save-btn" data-onclick="cartesReturn(${Number(r.id)})">Restituer la carte</button>` : '';
+    const buttons = [];
+    if (r.canCancel) buttons.push(`<button type="button" class="admin-delete-btn" data-onclick="cartesCancel(${Number(r.id)})">${r.status === 'pending' ? 'Annuler la demande' : 'Annuler'}</button>`);
+    else if (r.canReturn) buttons.push(`<button type="button" class="admin-save-btn" data-onclick="cartesReturn(${Number(r.id)})">Restituer la carte</button>`);
+    if (r.canExtend && state.extending !== r.id) buttons.push(`<button type="button" class="admin-save-btn" data-onclick="cartesExtendOpen(${Number(r.id)})">Prolonger</button>`);
+    if (extPending(r)) buttons.push(`<button type="button" class="admin-delete-btn" data-onclick="cartesExtendWithdraw(${Number(r.id)})">Retirer la prolongation</button>`);
+    const actions = buttons.join('');
     const extra = r.needsApproval ? 'Prolongation exceptionnelle' : r.extended ? (REASON_TEXT[r.reason] || 'Durée prolongée') : '';
     const notes = [];
-    if (r.status === 'active') notes.push(`Rappel le ${frMid(r.reminderDate)}`);
+    if (r.initialEndDate && r.initialEndDate !== r.endDate) notes.push(`Restitution initialement prévue le ${frMid(r.initialEndDate)}`);
+    if (r.overdue) notes.push(`Restitution prévue le ${frMid(r.endDate)} : merci de restituer la carte ou de demander une prolongation`);
+    else if (r.status === 'active' && !extPending(r)) notes.push(`Rappel le ${frMid(r.reminderDate)}`);
+    if (extPending(r)) notes.push(`Prolongation demandée jusqu'au ${frMid(r.extension.endDate)} : la carte reste bloquée pour vous en attendant la décision des RH ou du SG`);
     if (r.status === 'pending') notes.push('Carte bloquée pour vous en attendant la décision des RH ou du SG');
-    return `<article class="cartes-res${isHolding(r.status) ? '' : ' is-closed'}">
+    const ext = r.extension;
+    return `<article class="cartes-res${isHolding(r.status) ? '' : ' is-closed'}${r.overdue ? ' is-late' : ''}">
       <div class="cartes-res-main">
-        <div class="cartes-res-title">${esc(r.cardLabel)} <span class="admin-badge ${STATUS_BADGE[r.status] || 'status-disabled'}">${esc(STATUS_TEXT[r.status] || r.status)}</span></div>
+        <div class="cartes-res-title">${esc(r.cardLabel)} ${statusBadge(r)}</div>
         <div class="cartes-res-meta">${esc(period(r))}</div>
         ${extra || notes.length ? `<div class="cartes-res-meta">${esc([extra, ...notes].filter(Boolean).join(' · '))}</div>` : ''}
         ${commentBlock('Votre commentaire', r.comment)}
         ${commentBlock('Réponse du valideur', r.decisionNote)}
+        ${ext && ext.status !== 'cancelled' ? commentBlock('Votre demande de prolongation', ext.comment) : ''}
+        ${ext && ext.status === 'refused' ? commentBlock('Prolongation refusée', ext.decisionNote || 'sans commentaire') : ''}
+        ${ext && ext.status === 'approved' ? commentBlock('Prolongation acceptée', ext.decisionNote) : ''}
+        ${state.extending === r.id ? extendForm(r) : ''}
       </div>
       ${actions ? `<div class="cartes-res-actions">${actions}</div>` : ''}
     </article>`;
+  }
+
+  // Formulaire intégré « Prolonger » : nouvelle date de restitution (+ justification au-delà d'une semaine)
+  function extendForm(r) {
+    const minDate = addDays(r.endDate > (state.board ? state.board.today : r.endDate) ? r.endDate : state.board.today, 1);
+    return `<form class="cartes-extend" data-res-id="${Number(r.id)}">
+      <div class="cartes-extend-row">
+        <label class="wz-field-label" for="cartes-extend-end">Nouvelle date de restitution</label>
+        <input type="date" id="cartes-extend-end" class="wz-input" min="${esc(minDate)}" required />
+      </div>
+      <p class="cartes-hint" id="cartes-extend-hint" role="status"></p>
+      <div class="cartes-extend-row" id="cartes-extend-comment-row" style="display:none;">
+        <label class="wz-field-label" for="cartes-extend-comment">Justification <span class="req">*</span></label>
+        <textarea id="cartes-extend-comment" class="wz-input cartes-comment" rows="3" maxlength="1000" placeholder="Pourquoi garder la carte plus longtemps ?"></textarea>
+      </div>
+      <div class="cartes-extend-actions">
+        <button type="submit" class="admin-submit-btn" id="cartes-extend-submit">Prolonger</button>
+        <button type="button" class="admin-save-btn" data-onclick="cartesExtendClose()">Annuler</button>
+      </div>
+      <div class="cartes-rename-error" id="cartes-extend-error" role="alert"></div>
+    </form>`;
   }
 
   // En cours / à venir en premier ; le reste (annulées, restituées, refusées) dans l'historique replié
@@ -249,6 +294,62 @@
       list.innerHTML = `<div class="cartes-res-list">${past.map(mineItem).join('')}</div>`;
       if (count) count.textContent = past.length;
     }
+    bindExtendForm(host);
+  }
+
+  function extendOpen(id) { state.extending = Number(id); renderMine(); }
+  function extendClose() { state.extending = null; renderMine(); }
+
+  function bindExtendForm(host) {
+    const form = host.querySelector('.cartes-extend');
+    if (!form) return;
+    const r = state.mine.find((x) => x.id === Number(form.dataset.resId));
+    const end = form.querySelector('#cartes-extend-end');
+    const comment = form.querySelector('#cartes-extend-comment');
+    const hint = form.querySelector('#cartes-extend-hint');
+    const row = form.querySelector('#cartes-extend-comment-row');
+    const submit = form.querySelector('#cartes-extend-submit');
+    const rules = state.board && state.board.rules;
+    const update = () => {
+      hint.textContent = '';
+      hint.classList.remove('is-error');
+      row.style.display = 'none';
+      submit.textContent = 'Prolonger';
+      if (!end.value || !r || !rules) return;
+      const days = diffDays(r.startDate, end.value);
+      if (end.value <= r.endDate) { hint.textContent = `Choisissez une date après le ${frShort(r.endDate)}.`; hint.classList.add('is-error'); return; }
+      if (days > rules.maxDaysExceptional) { hint.textContent = `Même à titre exceptionnel, l'emprunt ne peut pas dépasser ${rules.maxDaysExceptional / 7} semaines au total.`; hint.classList.add('is-error'); return; }
+      if (days > rules.maxDays) {
+        hint.textContent = `${days} jours d'emprunt au total : au-delà d'une semaine, la prolongation est soumise à la validation des RH ou du SG. La carte reste bloquée pour vous en attendant.`;
+        row.style.display = '';
+        submit.textContent = 'Envoyer la demande';
+      } else {
+        hint.textContent = `${days} jour${days > 1 ? 's' : ''} d'emprunt au total : prolongation immédiate.`;
+      }
+    };
+    end.addEventListener('change', update);
+    end.addEventListener('input', update);
+    form.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); extendClose(); } });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const error = form.querySelector('#cartes-extend-error');
+      error.textContent = '';
+      form.querySelectorAll('button, input, textarea').forEach((el) => { el.disabled = true; });
+      const { ok, data } = await post(`/reservations/${Number(form.dataset.resId)}/extend`, { endDate: end.value, comment: comment.value.trim() });
+      form.querySelectorAll('button, input, textarea').forEach((el) => { el.disabled = false; });
+      if (!ok) { error.textContent = data.error || 'Prolongation impossible.'; return; }
+      state.extending = null;
+      say('cartes-msg', data.message);
+      await refresh();
+    });
+    end.focus();
+  }
+
+  async function extendWithdraw(id) {
+    const { ok, data } = await post(`/reservations/${Number(id)}/extend/cancel`);
+    if (!ok) { say('cartes-msg', data.error || 'Action impossible.', true); return; }
+    say('cartes-msg', data.message);
+    await refresh();
   }
 
   async function loadMine() {
@@ -365,7 +466,9 @@
       ? '<div class="cartes-empty">Aucune carte. Ajoutez la première ci-dessous.</div>'
       : `<div class="cartes-mcard-list">${m.cards.map((c) => (state.renaming === c.id ? `<div class="cartes-mcard is-editing">
           <form class="cartes-rename" data-card-id="${Number(c.id)}">
-            <span class="cartes-kind-tag">${esc(c.kind)}</span>
+            ${c.reservationCount === 0
+              ? `<select class="wz-input cartes-rename-kind" aria-label="Type de la carte">${(state.board ? state.board.kinds : ['ICOM', 'ICOMOS']).map((k) => `<option value="${esc(k)}"${k === c.kind ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>`
+              : `<span class="cartes-kind-tag" title="Carte déjà réservée : le type ne peut plus être changé">${esc(c.kind)}</span>`}
             <input type="text" id="cartes-rename-input" class="wz-input" maxlength="60" value="${esc(c.label)}" aria-label="Nouveau nom de la carte ${esc(c.kind)} ${esc(c.label)}" />
             <button type="submit" class="admin-submit-btn">Enregistrer</button>
             <button type="button" class="admin-save-btn" data-onclick="cartesRenameCancel()">Annuler</button>
@@ -378,10 +481,12 @@
             <button type="button" class="admin-save-btn" data-onclick="cartesToggleCard(${Number(c.id)}, ${c.active ? 'false' : 'true'})">${c.active ? 'Désactiver' : 'Réactiver'}</button>
             ${c.reservationCount === 0 ? `<button type="button" class="admin-delete-btn" data-onclick="cartesDeleteCard(${Number(c.id)})">Supprimer</button>` : ''}
           </div>
-        </div>`)).join('')}</div>`;
+        </div>`)).join('')}</div>
+        <p class="wz-hint cartes-cards-hint">« Supprimer » n'apparaît que sur une carte jamais réservée. Une carte déjà réservée se désactive (perdue, en réparation…) : son historique est conservé. Le type (ICOM / ICOMOS) se modifie dans « Renommer » tant que la carte n'a jamais été réservée.</p>`;
     bindRenameForm(cardsHost);
 
-    const pending = m.reservations.filter((r) => r.status === 'pending');
+    // À valider : nouvelles demandes de plus d'une semaine ET prolongations d'emprunts en cours
+    const pending = m.reservations.filter((r) => r.status === 'pending' || extPending(r));
     const confirmed = m.reservations.filter((r) => r.status !== 'pending');
     const pendingHost = document.getElementById('cartes-manage-pending');
     const setCount = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n ? String(n) : ''; };
@@ -394,18 +499,30 @@
         ? '<div class="cartes-empty">Aucune demande en attente.</div>'
         : `<div class="cartes-res-list">${pending.map((r) => {
           const who = `${r.borrower.firstName} ${r.borrower.lastName}`.trim();
+          const isExt = r.status !== 'pending';
+          const total = isExt ? diffDays(r.startDate, r.extension.endDate) : diffDays(r.startDate, r.endDate);
           const actions = m.canApprove
-            ? `<button type="button" class="admin-save-btn" data-onclick="cartesDecide('approve', ${Number(r.id)})">Accepter</button>
-               <button type="button" class="admin-delete-btn" data-onclick="cartesDecide('refuse', ${Number(r.id)})">Refuser</button>`
-            : '<span class="cartes-res-meta">Décision réservée aux RH</span>';
-          return `<article class="cartes-res">
+            ? `<div class="cartes-decide" data-res-id="${Number(r.id)}" data-type="${isExt ? 'extension' : 'reservation'}">
+                <textarea class="wz-input cartes-decide-note" rows="2" maxlength="1000" placeholder="Commentaire pour l'agent (facultatif)" aria-label="Commentaire pour ${esc(who)}"></textarea>
+                <div class="cartes-decide-actions">
+                  <button type="button" class="admin-submit-btn" data-onclick="cartesDecideInline(this, true)">Accepter</button>
+                  <button type="button" class="admin-delete-btn" data-onclick="cartesDecideInline(this, false)">Refuser</button>
+                </div>
+              </div>`
+            : '<span class="cartes-res-meta">Décision réservée aux RH et au SG</span>';
+          const what = isExt
+            ? `<div class="cartes-res-meta"><strong>Prolongation d'un emprunt en cours</strong> · ${esc(r.cardLabel)}</div>
+               <div class="cartes-res-meta">Emprunt du ${esc(frMid(r.startDate))} au ${esc(frMid(r.endDate))}${r.overdue ? ' (en retard)' : ''} → restitution demandée le <strong>${esc(frMid(r.extension.endDate))}</strong> · ${total} jours au total</div>`
+            : `<div class="cartes-res-meta"><strong>Nouvelle réservation de plus d'une semaine</strong> · ${esc(r.cardLabel)}</div>
+               <div class="cartes-res-meta">${esc(period(r))}</div>`;
+          return `<article class="cartes-res cartes-res-decide">
             <div class="cartes-res-main">
-              <div class="cartes-res-title">${esc(who)} <span class="admin-badge status-pending">En attente RH</span></div>
+              <div class="cartes-res-title">${esc(who)} <span class="admin-badge status-pending">En attente</span></div>
               <div class="cartes-res-meta">${esc(r.borrower.email)}</div>
-              <div class="cartes-res-meta">${esc(r.cardLabel)} · ${esc(period(r))}</div>
-              ${commentBlock('Commentaire', r.comment)}
+              ${what}
+              ${commentBlock('Justification', isExt ? r.extension.comment : r.comment)}
+              ${actions}
             </div>
-            <div class="cartes-res-actions">${actions}</div>
           </article>`;
         }).join('')}</div>`;
     }
@@ -414,14 +531,17 @@
       ? '<div class="cartes-empty">Aucune réservation en cours.</div>'
       : `<div class="cartes-res-list">${confirmed.map((r) => {
           const who = `${r.borrower.firstName} ${r.borrower.lastName}`.trim();
-          const rem = r.reminderSentAt ? 'Rappel envoyé' : `Rappel prévu le ${frShort(r.reminderDate)}${r.reminderStatus && r.reminderStatus !== 'sent' ? ` (${r.reminderStatus === 'smtp_disabled' ? 'messagerie non configurée' : r.reminderStatus})` : ''}`;
-          const extra = r.needsApproval ? 'Prolongation exceptionnelle validée' : r.extended ? (REASON_TEXT[r.reason] || 'Prolongée') : '';
-          return `<article class="cartes-res">
+          const rem = r.overdue ? '' : extPending(r) ? 'Rappel suspendu (prolongation en attente)' : r.reminderSentAt ? 'Rappel envoyé' : `Rappel prévu le ${frShort(r.reminderDate)}${r.reminderStatus && r.reminderStatus !== 'sent' ? ` (${r.reminderStatus === 'smtp_disabled' ? 'messagerie non configurée' : r.reminderStatus})` : ''}`;
+          const extra = [];
+          if (r.needsApproval) extra.push('Durée exceptionnelle validée');
+          if (r.initialEndDate && r.initialEndDate !== r.endDate) extra.push(`Prolongé (restitution initiale le ${frShort(r.initialEndDate)})`);
+          if (r.overdue) extra.push(`Restitution prévue le ${frShort(r.endDate)} : ${diffDays(r.endDate, state.board.today)} jour(s) de retard`);
+          return `<article class="cartes-res${r.overdue ? ' is-late' : ''}">
             <div class="cartes-res-main">
-              <div class="cartes-res-title">${esc(who)}</div>
+              <div class="cartes-res-title">${esc(who)} ${r.overdue ? '<span class="admin-badge status-expired">En retard</span>' : ''}${extPending(r) ? '<span class="admin-badge status-pending">Prolongation en attente</span>' : ''}</div>
               <div class="cartes-res-meta">${esc(r.borrower.email)}</div>
               <div class="cartes-res-meta">${esc(r.cardLabel)} · ${esc(period(r))}</div>
-              <div class="cartes-res-meta">${esc([extra, rem].filter(Boolean).join(' · '))}</div>
+              <div class="cartes-res-meta">${esc([...extra, rem].filter(Boolean).join(' · '))}</div>
               ${commentBlock('Commentaire', r.comment)}
             </div>
             <div class="cartes-res-actions">
@@ -435,7 +555,7 @@
   async function loadManage() {
     if (!state.board || !state.board.canManage) return;
     const { ok, data } = await api('/manage?' + siteQuery());
-    if (ok) { state.manage = data; renderManage(); }
+    if (ok) { state.manage = data; renderManage(); await loadHistory(); }
   }
 
   async function managerClose(kind, id) {
@@ -447,13 +567,16 @@
     await refresh();
   }
 
-  async function decide(kind, id) {
-    const approve = kind === 'approve';
-    const note = window.prompt(approve
-      ? 'Accepter cette demande de prolongation ?\nCommentaire pour l\'agent (facultatif) :'
-      : 'Refuser cette demande de prolongation ? La carte sera libérée.\nMotif du refus pour l\'agent (facultatif) :', '');
-    if (note === null) return;
-    const { ok, data } = await post(`/manage/reservations/${Number(id)}/${approve ? 'approve' : 'refuse'}`, { note });
+  // Décision intégrée à la carte de la demande (commentaire facultatif, sans boîte de dialogue)
+  async function decideInline(btn, approve) {
+    const box = btn.closest('.cartes-decide');
+    if (!box) return;
+    const id = Number(box.dataset.resId);
+    const base = box.dataset.type === 'extension' ? `/manage/reservations/${id}/extension` : `/manage/reservations/${id}`;
+    const note = box.querySelector('textarea').value.trim();
+    box.querySelectorAll('button, textarea').forEach((el) => { el.disabled = true; });
+    const { ok, data } = await post(`${base}/${approve ? 'approve' : 'refuse'}`, { note });
+    box.querySelectorAll('button, textarea').forEach((el) => { el.disabled = false; });
     if (!ok) { say('cartes-manage-msg', data.error || 'Action impossible.', true); return; }
     const mailInfo = data.mailStatus === 'sent' ? ' L\'agent a été prévenu par e-mail.' : ' (E-mail à l\'agent non envoyé : prévenez-le directement.)';
     say('cartes-manage-msg', data.message + mailInfo, data.mailStatus !== 'sent');
@@ -505,14 +628,18 @@
     const label = input.value.replace(/\s+/g, ' ').trim();
     const error = document.getElementById('cartes-rename-error');
     if (!label) { error.textContent = 'Le nom de la carte est requis.'; input.focus(); return; }
-    if (card && label === card.label) { renameCancel(); return; }
-    form.querySelectorAll('button, input').forEach((el) => { el.disabled = true; });
-    const response = await fetch(`/api/cards/manage/cards/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
+    const kindSel = form.querySelector('.cartes-rename-kind');
+    const kind = kindSel ? kindSel.value : (card && card.kind);
+    if (card && label === card.label && kind === card.kind) { renameCancel(); return; }
+    const body = { label };
+    if (card && kind !== card.kind) body.kind = kind;
+    form.querySelectorAll('button, input, select').forEach((el) => { el.disabled = true; });
+    const response = await fetch(`/api/cards/manage/cards/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const data = await readApiJson(response);
-    form.querySelectorAll('button, input').forEach((el) => { el.disabled = false; });
-    if (!response.ok) { error.textContent = data.error || 'Renommage impossible.'; input.focus(); return; }
+    form.querySelectorAll('button, input, select').forEach((el) => { el.disabled = false; });
+    if (!response.ok) { error.textContent = data.error || 'Modification impossible.'; input.focus(); return; }
     state.renaming = null;
-    say('cartes-manage-msg', `Carte renommée en « ${data.card.label} ».`);
+    say('cartes-manage-msg', `Carte enregistrée : ${data.card.kind} « ${data.card.label} ».`);
     await refresh();
   }
 
@@ -533,6 +660,183 @@
       ? `Rappels : ${s.sent} envoyé(s)${s.failed ? `, ${s.failed} en échec` : ''}${s.notConfigured ? `, ${s.notConfigured} en attente (messagerie non configurée)` : ''}.`
       : 'Aucun rappel à envoyer pour le moment.');
     await loadManage();
+  }
+
+  // ------------------------------------------------------------ historique RH / SG
+  const frDateTime = (iso) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+  const parisDay = (iso) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+  const frYear = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
+
+  // Statut lisible d'une réservation de l'historique : { key, label, badge, lateDays }
+  function histStatus(r, today) {
+    if (r.status === 'returned') {
+      const back = r.returnedAt ? parisDay(r.returnedAt) : r.endDate;
+      const late = back > r.endDate ? diffDays(r.endDate, back) : 0;
+      return late
+        ? { key: 'returned_late', label: `Restituée avec ${late} j de retard`, badge: 'status-pending', lateDays: late, back }
+        : { key: 'returned', label: 'Restituée', badge: 'status-disabled', lateDays: 0, back };
+    }
+    if (r.status === 'cancelled') return { key: 'cancelled', label: 'Annulée', badge: 'status-disabled' };
+    if (r.status === 'refused') return { key: 'refused', label: 'Refusée', badge: 'status-expired' };
+    if (r.status === 'pending') return { key: 'waiting', label: 'En attente de décision', badge: 'status-pending' };
+    if (r.overdue) return { key: 'late', label: `En retard de ${diffDays(r.endDate, today)} j`, badge: 'status-expired', lateDays: diffDays(r.endDate, today) };
+    if (r.startDate > today) return { key: 'upcoming', label: 'À venir', badge: 'status-active' };
+    return { key: 'ongoing', label: 'En cours', badge: 'status-active' };
+  }
+
+  const EVENT_TEXT = {
+    reserved: () => 'Réservation',
+    requested: () => 'Demande de plus d\'une semaine',
+    approved: () => 'Demande acceptée',
+    refused: () => 'Demande refusée',
+    extended: (d) => `Emprunt prolongé${d.from && d.to ? ` : restitution du ${frShort(d.from)} reportée au ${frShort(d.to)}` : ''}`,
+    extension_requested: (d) => `Prolongation demandée${d.to ? ` jusqu'au ${frShort(d.to)}` : ''}`,
+    extension_approved: (d) => `Prolongation acceptée${d.to ? ` : restitution le ${frShort(d.to)}` : ''}`,
+    extension_refused: () => 'Prolongation refusée',
+    extension_cancelled: () => 'Demande de prolongation retirée',
+    returned: (d) => `Restitution enregistrée${d.lateDays ? ` (${d.lateDays} j de retard)` : ''}`,
+    cancelled: () => 'Réservation annulée',
+  };
+
+  function histFiltered() {
+    const h = state.history;
+    if (!h) return [];
+    const card = document.getElementById('cartes-hist-card').value;
+    const status = document.getElementById('cartes-hist-status').value;
+    const q = document.getElementById('cartes-hist-q').value.trim().toLowerCase();
+    return h.reservations.filter((r) => {
+      if (card && String(r.cardId) !== card) return false;
+      const st = histStatus(r, h.today);
+      if (status === 'extended' ? !(r.initialEndDate && r.initialEndDate < r.endDate) : status && st.key !== status) return false;
+      if (q) {
+        const hay = `${r.borrower.firstName} ${r.borrower.lastName} ${r.borrower.lastName} ${r.borrower.firstName} ${r.borrower.email}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderHistory() {
+    const h = state.history;
+    const host = document.getElementById('cartes-hist-table');
+    if (!h || !host) return;
+    const cardSel = document.getElementById('cartes-hist-card');
+    const wanted = cardSel.value;
+    const cards = (state.manage && state.manage.cards) || [];
+    cardSel.innerHTML = '<option value="">Toutes</option>' + cards.map((c) => `<option value="${Number(c.id)}"${String(c.id) === wanted ? ' selected' : ''}>${esc(c.kind)} · ${esc(c.label)}</option>`).join('');
+
+    const rows = histFiltered();
+    const count = document.getElementById('cartes-hist-count');
+    if (count) count.textContent = rows.length ? String(rows.length) : '';
+
+    // Synthèse de la sélection
+    const loans = rows.filter((r) => r.status === 'active' || r.status === 'returned');
+    const statuses = rows.map((r) => histStatus(r, h.today));
+    const nLate = statuses.filter((st) => st.key === 'late').length;
+    const nBackLate = statuses.filter((st) => st.key === 'returned_late').length;
+    const nExt = rows.filter((r) => r.initialEndDate && r.initialEndDate < r.endDate).length;
+    const avg = loans.length ? Math.round(loans.reduce((n, r) => n + diffDays(r.startDate, r.endDate), 0) / loans.length * 10) / 10 : 0;
+    const stats = document.getElementById('cartes-hist-stats');
+    if (stats) {
+      stats.innerHTML = [
+        [loans.length, 'emprunt(s)'],
+        [nLate, 'en retard', nLate ? 'is-bad' : ''],
+        [nBackLate, 'restitué(s) en retard', nBackLate ? 'is-warn' : ''],
+        [nExt, 'prolongé(s)'],
+        [loans.length ? `${String(avg).replace('.', ',')} j` : '—', 'durée moyenne'],
+      ].map(([v, l, cls]) => `<div class="cartes-hist-stat ${cls || ''}"><span class="cartes-hist-stat-v">${esc(v)}</span><span class="cartes-hist-stat-l">${esc(l)}</span></div>`).join('');
+    }
+
+    if (rows.length === 0) {
+      host.innerHTML = `<div class="cartes-empty">Aucun emprunt sur cette période${h.reservations.length ? ' avec ces filtres' : ''}.</div>`;
+      return;
+    }
+    state.histOpen = state.histOpen || new Set();
+    host.innerHTML = `<table class="cartes-hist-table">
+      <thead><tr><th scope="col">Emprunteur</th><th scope="col">Carte</th><th scope="col">Retrait</th><th scope="col">Restitution prévue</th><th scope="col">Restituée le</th><th scope="col">Durée</th><th scope="col">Statut</th><th scope="col"><span class="sr-only">Détail</span></th></tr></thead>
+      <tbody>${rows.map((r) => {
+        const st = histStatus(r, h.today);
+        const who = `${r.borrower.lastName || ''} ${r.borrower.firstName || ''}`.trim() || r.borrower.email;
+        const open = state.histOpen.has(r.id);
+        const planned = r.initialEndDate && r.initialEndDate !== r.endDate
+          ? `${esc(frShort(r.endDate))} <span class="cartes-hist-sub">initialement ${esc(frShort(r.initialEndDate))}</span>`
+          : esc(frShort(r.endDate));
+        const days = r.status === 'cancelled' || r.status === 'refused' ? '—' : `${diffDays(r.startDate, st.back || r.endDate)} j`;
+        const ext = extPending(r) ? ' <span class="admin-badge status-pending">Prolongation en attente</span>' : '';
+        const detail = open ? `<tr class="cartes-hist-detail"><td colspan="8">${histDetail(r)}</td></tr>` : '';
+        return `<tr class="cartes-hist-row${open ? ' is-open' : ''}${st.key === 'late' ? ' is-late' : ''}" data-onclick="cartesHistoryToggle(${Number(r.id)})" tabindex="0" aria-expanded="${open}">
+          <td><span class="cartes-hist-who">${esc(who)}</span><span class="cartes-hist-sub">${esc(r.borrower.email)}</span></td>
+          <td><span class="cartes-kind-tag">${esc(r.kind)}</span>${esc(r.cardLabel)}</td>
+          <td>${esc(frYear(r.startDate))}</td>
+          <td>${planned}</td>
+          <td>${st.back ? esc(frShort(st.back)) : '—'}</td>
+          <td>${days}</td>
+          <td><span class="admin-badge ${st.badge}">${esc(st.label)}</span>${ext}</td>
+          <td class="cartes-hist-chevron" aria-hidden="true">${open ? '▾' : '▸'}</td>
+        </tr>${detail}`;
+      }).join('')}</tbody></table>${h.truncated ? '<p class="wz-hint">Seuls les 1000 emprunts les plus récents sont affichés : réduisez la période.</p>' : ''}`;
+  }
+
+  // Détail d'une ligne : journal daté (qui a fait quoi) et commentaires
+  function histDetail(r) {
+    const items = (r.events || []).map((e) => {
+      const text = (EVENT_TEXT[e.action] || (() => e.action))(e.details || {});
+      const note = e.details && (e.details.note || e.details.comment);
+      return `<li><span class="cartes-tl-at">${esc(frDateTime(e.at))}</span><span class="cartes-tl-what">${esc(text)}${e.actor ? ` <span class="cartes-tl-by">par ${esc(e.actor)}</span>` : ''}</span>${note ? `<span class="cartes-tl-note">« ${esc(note)} »</span>` : ''}</li>`;
+    });
+    if (!items.length) items.push('<li><span class="cartes-tl-what">Aucun événement enregistré.</span></li>');
+    return `<div class="cartes-hist-detail-body">
+      <ol class="cartes-tl">${items.join('')}</ol>
+      ${commentBlock('Commentaire de l\'emprunteur', r.comment)}
+      ${commentBlock('Réponse du valideur', r.decisionNote)}
+    </div>`;
+  }
+
+  async function loadHistory() {
+    if (!state.board || !state.board.canManage) return;
+    const from = document.getElementById('cartes-hist-from');
+    const to = document.getElementById('cartes-hist-to');
+    const params = new URLSearchParams({ site: state.site });
+    if (from && from.value) params.set('from', from.value);
+    if (to && to.value) params.set('to', to.value);
+    const { ok, data } = await api('/manage/history?' + params.toString());
+    if (!ok) {
+      const host = document.getElementById('cartes-hist-table');
+      if (host) host.innerHTML = `<div class="cartes-empty">${esc(data.error || 'Historique indisponible.')}</div>`;
+      return;
+    }
+    state.history = data;
+    if (from && !from.value) from.value = data.from;
+    if (to && !to.value) to.value = data.to;
+    renderHistory();
+  }
+
+  function historyToggle(id) {
+    state.histOpen = state.histOpen || new Set();
+    if (state.histOpen.has(id)) state.histOpen.delete(id); else state.histOpen.add(id);
+    renderHistory();
+  }
+
+  // Export de la sélection affichée (point-virgule + BOM : s'ouvre directement dans Excel)
+  function historyExport() {
+    const h = state.history;
+    if (!h) return;
+    const rows = histFiltered();
+    const cell = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const head = ['Nom', 'Prénom', 'E-mail', 'Type', 'Carte', 'Site', 'Retrait', 'Restitution prévue', 'Restitution initiale', 'Restituée le', 'Jours de retard', 'Statut', 'Commentaire', 'Réponse du valideur'];
+    const lines = rows.map((r) => {
+      const st = histStatus(r, h.today);
+      return [r.borrower.lastName, r.borrower.firstName, r.borrower.email, r.kind, r.cardLabel, SITE_NAMES[r.site] || r.site,
+        frYear(r.startDate), frYear(r.endDate), r.initialEndDate && r.initialEndDate !== r.endDate ? frYear(r.initialEndDate) : '',
+        st.back ? frYear(st.back) : '', st.lateDays || '', st.label, r.comment || '', r.decisionNote || ''].map(cell).join(';');
+    });
+    const blob = new Blob(['﻿' + [head.map(cell).join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `historique-cartes-${state.site}-${h.from}-${h.to}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
   }
 
   // ------------------------------------------------------------ cycle de vie de l'onglet
@@ -569,8 +873,9 @@
 
   // Déconnexion : plus aucune donnée de l'utilisateur précédent
   function reset() {
-    state.from = null; state.board = null; state.mine = []; state.manage = null; state.renaming = null; state.loaded = false;
-    ['cartes-board', 'cartes-mine', 'cartes-history-list', 'cartes-manage-cards', 'cartes-manage-reservations', 'cartes-manage-pending'].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
+    state.from = null; state.board = null; state.mine = []; state.manage = null; state.renaming = null; state.extending = null; state.history = null; state.loaded = false;
+    ['cartes-hist-from', 'cartes-hist-to', 'cartes-hist-q'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
+    ['cartes-board', 'cartes-mine', 'cartes-history-list', 'cartes-manage-cards', 'cartes-manage-reservations', 'cartes-manage-pending', 'cartes-hist-table', 'cartes-hist-stats'].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
     ['cartes-start', 'cartes-end', 'cartes-comment'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
     say('cartes-msg', ''); say('cartes-manage-msg', '');
     const m = document.getElementById('cartes-manage'); if (m) m.style.display = 'none';
@@ -597,7 +902,14 @@
     cartesCancel: (id) => closeReservation('cancel', id),
     cartesReturn: (id) => closeReservation('return', id),
     cartesManagerClose: managerClose,
-    cartesDecide: decide,
+    cartesDecideInline: decideInline,
+    cartesHistoryLoad: loadHistory,
+    cartesHistoryRender: renderHistory,
+    cartesHistoryToggle: historyToggle,
+    cartesHistoryExport: historyExport,
+    cartesExtendOpen: extendOpen,
+    cartesExtendClose: extendClose,
+    cartesExtendWithdraw: extendWithdraw,
     cartesAddCard: addCard,
     cartesToggleCard: toggleCard,
     cartesRenameCard: renameCard,
