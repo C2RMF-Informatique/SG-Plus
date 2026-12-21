@@ -983,6 +983,136 @@ select.wz-input {
 .cartes-res-list.is-entering > .cartes-res:nth-child(4) { animation-delay: .09s; }
 .cartes-res-list.is-entering > .cartes-res:nth-child(5) { animation-delay: .12s; }
 
-.cartes-pager-btn { transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+
 .cartes-hist-stat { transition: background-color .2s ease, border-color .2s ease; }
 .cartes-hist-stat-v { transition: color .2s ease; }
+
+/* ============================================================================
+   Interactions — couche commune à tout le site
+   Mêmes durées et courbes partout ; survol, appui, focus, apparitions.
+   Tout est neutralisé par « réduire les animations » (règle plus haut).
+   ========================================================================== */
+:root {
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
+  --ease-in-out: cubic-bezier(.4, 0, .2, 1);
+  --dur-fast: .14s;
+  --dur: .2s;
+  --dur-slow: .28s;
+  --shadow-hover: 0 4px 14px rgba(30, 27, 26, 0.08);
+  --shadow-accent: 0 3px 10px rgba(170, 32, 45, 0.22);
+}
+
+/* Boutons : couleur, bordure, ombre et appui en douceur */
+.btn, .btn-quiet, .search-btn, .login-btn, .wz-btn-primary, .admin-submit-btn,
+.wz-btn-ghost, .btn-secondary, .admin-refresh-btn, .admin-save-btn, .admin-delete-btn,
+.admin-toggle-btn, .bypass-btn, .detail-close, .cartes-pager-btn, .cartes-site-switch button {
+  transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out),
+              color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out),
+              transform var(--dur-fast) var(--ease-out), opacity var(--dur) var(--ease-out);
+}
+.search-btn:hover:not(:disabled), .login-btn:hover:not(:disabled), .wz-btn-primary:hover:not(:disabled),
+.admin-submit-btn:hover:not(:disabled), .btn-primary:hover:not(:disabled) { box-shadow: var(--shadow-accent); }
+.wz-btn-ghost:hover:not(:disabled), .btn-secondary:hover:not(:disabled), .admin-refresh-btn:hover:not(:disabled),
+.admin-save-btn:hover:not(:disabled), .admin-toggle-btn:hover:not(:disabled), .btn-quiet:hover:not(:disabled) { box-shadow: 0 1px 4px rgba(30, 27, 26, 0.08); }
+.admin-delete-btn:hover:not(:disabled) { background: #F8DCD8; }
+/* Appui : le bouton s'enfonce légèrement */
+.btn:active:not(:disabled), .btn-quiet:active, .search-btn:active:not(:disabled), .login-btn:active:not(:disabled),
+.wz-btn-primary:active:not(:disabled), .admin-submit-btn:active:not(:disabled), .wz-btn-ghost:active:not(:disabled),
+.btn-secondary:active:not(:disabled), .admin-refresh-btn:active:not(:disabled), .admin-save-btn:active:not(:disabled),
+.admin-delete-btn:active:not(:disabled), .admin-toggle-btn:active:not(:disabled), .bypass-btn:active:not(:disabled),
+.detail-close:active, .cartes-pager-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(.985); box-shadow: none; transition-duration: .06s;
+}
+button:disabled { cursor: not-allowed; }
+.admin-save-btn:disabled, .admin-delete-btn:disabled, .admin-toggle-btn:disabled, .btn-secondary:disabled, .admin-refresh-btn:disabled { opacity: .5; }
+
+/* Focus clavier : anneau qui apparaît en douceur */
+:focus-visible { transition: outline-offset var(--dur-fast) var(--ease-out); }
+
+/* Liens et boutons texte : soulignement qui apparaît en fondu */
+.link-btn, .back-btn, .back-link, .suivi-card-action, .link, .cartes-history summary, .login-links a {
+  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; text-decoration-thickness: 1px;
+  transition: color var(--dur) var(--ease-out), text-decoration-color var(--dur) var(--ease-out);
+}
+.link-btn:hover, .back-btn:hover, .back-link:hover, .suivi-card-action:hover, .link:hover, .cartes-history summary:hover, .login-links a:hover {
+  text-decoration: underline; text-decoration-color: currentColor;
+}
+.back-btn .svg-icon, .back-link .svg-icon { transition: transform var(--dur) var(--ease-out); }
+.back-btn:hover .svg-icon, .back-link:hover .svg-icon { transform: translateX(-3px); }
+
+/* Champs */
+.wz-input, .search-input, .field input, .field select {
+  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out);
+}
+
+/* Onglets */
+.admin-section-tab { transition: color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out); }
+.nav-tab { transition: color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out); }
+
+/* Cartes cliquables : léger soulèvement au survol */
+.form-menu-item { transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+.form-menu-item:hover { box-shadow: var(--shadow-hover); transform: translateY(-1px); }
+.form-menu-item:active { transform: translateY(0); box-shadow: none; transition-duration: .06s; }
+.form-menu-arrow { transition: transform var(--dur) var(--ease-out), color var(--dur) var(--ease-out); }
+.form-menu-item:hover .form-menu-arrow { transform: translateX(3px); color: var(--accent); }
+.form-menu-icon { transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out); }
+.form-menu-item:hover .form-menu-icon { border-color: var(--accent); background: var(--accent-tint); }
+
+.cat-card { transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
+.cat-card:hover { box-shadow: 0 1px 6px rgba(30, 27, 26, 0.06); }
+.cat-header { transition: background-color var(--dur) var(--ease-out); }
+.chevron { transition: transform var(--dur-slow) var(--ease-in-out), color var(--dur) var(--ease-out); }
+.form-item { transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out); }
+.form-item::after { transition: transform var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out); }
+.form-item:hover::after { transform: translateX(3px) rotate(45deg); }
+
+.suivi-card, .admin-user-item, .admin-request-item, .cartes-res, .cartes-mcard, .admin-card, .cartes-hist-stat {
+  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out);
+}
+.suivi-card:hover, .admin-user-item:hover, .admin-request-item:hover, .cartes-res:hover, .cartes-mcard:hover { border-color: var(--line-strong); box-shadow: 0 1px 6px rgba(30, 27, 26, 0.05); }
+.cartes-res.is-late:hover { border-color: var(--danger); }
+.cartes-mcard.is-editing:hover { border-color: var(--accent); box-shadow: var(--ring); }
+
+/* Assistant : cases, choix, étapes */
+.wz-check-item, .wz-radio-item { transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
+.wz-check-item:active, .wz-radio-item:active { box-shadow: inset 0 0 0 1px var(--accent); }
+.wz-checkbox, .wz-radio-item::before { transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+@keyframes check-pop { from { transform: rotate(-45deg) translate(1px, -1px) scale(.3); opacity: 0; } to { transform: rotate(-45deg) translate(1px, -1px) scale(1); opacity: 1; } }
+.wz-check-item.checked .wz-checkbox::after { animation: check-pop .18s var(--ease-out) both; }
+.wz-step-num, .wz-step-label { transition: background-color var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out); }
+.wz-step-line { transition: background-color var(--dur-slow) var(--ease-out); }
+.wz-file-remove { transition: background-color var(--dur) var(--ease-out); }
+@keyframes item-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.wz-file-item { animation: item-in .22s var(--ease-out) both; }
+
+/* Messages : apparition en fondu quand ils changent d'état */
+@keyframes msg-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.doc-status.is-ok, .doc-status.is-error, .wz-file-status.is-ok, .wz-file-status.is-error, .cartes-rename-error:not(:empty) { animation: msg-in .22s var(--ease-out) both; }
+
+/* Badges d'état */
+.admin-badge { transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out); }
+
+/* Fenêtre de détail : ouverture et fermeture en fondu + léger zoom */
+@keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes dialog-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(6px) scale(.985); } }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+.detail-dialog[open] { animation: dialog-in .24s var(--ease-out) both; }
+.detail-dialog[open]::backdrop { animation: backdrop-in .24s var(--ease-out) both; }
+.detail-dialog.is-closing { animation: dialog-out .16s ease-in both; }
+.detail-dialog.is-closing::backdrop { animation: backdrop-out .16s ease-in both; }
+
+/* Sections dépliables (historique personnel des cartes) */
+@keyframes details-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.cartes-history[open] > :not(summary) { animation: details-in .24s var(--ease-out) both; }
+
+/* Tableau des cartes : survol des jours libres */
+.cartes-board .cb-btn { transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.cartes-board .cb-cell { transition: background-color var(--dur) var(--ease-out); }
+
+/* Pagination : flèches lisibles, page courante marquée en douceur */
+.cartes-pager-btn { display: inline-flex; align-items: center; justify-content: center; }
+.cartes-pager-btn .svg-icon { font-size: 16px; }
+.cartes-pager-btn:disabled { opacity: .35; }
+/* Hauteur des listes paginées : passage d'une page à l'autre sans à-coup */
+.is-height-animating { overflow: hidden; transition: height var(--dur-slow) var(--ease-in-out); }

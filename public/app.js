@@ -718,8 +718,10 @@ function showAdminSection(section) {
   const requestsTab = document.getElementById('admin-section-requests-tab');
   const showUsers = section === 'users';
 
+  const wasUsers = usersSection.style.display !== 'none';
   usersSection.style.display = showUsers ? 'grid' : 'none';
   requestsSection.style.display = showUsers ? 'none' : 'block';
+  if (wasUsers !== showUsers) animateIn(showUsers ? usersSection : requestsSection);
   usersTab.classList.toggle('active', showUsers);
   requestsTab.classList.toggle('active', !showUsers);
   if (!showUsers) renderAdminRequests();
@@ -1446,9 +1448,21 @@ function renderRequestTimeline(r) {
     </div>`;
 }
 
+// Fermeture en fondu : la classe is-closing joue l'animation, puis la fenêtre se ferme
 function closeRequestDetail() {
   const dialog = document.getElementById('detail-dialog');
-  if (dialog && dialog.open) dialog.close();
+  if (!dialog || !dialog.open || dialog.classList.contains('is-closing')) return;
+  if (reducedMotion()) { dialog.close(); return; }
+  dialog.classList.add('is-closing');
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    dialog.classList.remove('is-closing');
+    if (dialog.open) dialog.close();
+  };
+  dialog.addEventListener('animationend', finish, { once: true });
+  setTimeout(finish, 220);
 }
 
 // -----------------------------------------------------------------------------
@@ -2314,7 +2328,12 @@ function initApp() {
   const detailDialog = document.getElementById('detail-dialog');
   if (detailDialog) {
     detailDialog.addEventListener('click', (event) => {
-      if (event.target === detailDialog) detailDialog.close();
+      if (event.target === detailDialog) closeRequestDetail();
+    });
+    // Échap : même fermeture animée que le bouton
+    detailDialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeRequestDetail();
     });
   }
 }

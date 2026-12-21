@@ -694,6 +694,36 @@
   }
 
   // Barre de pages : « 11–20 sur 57 », ‹ 1 … 4 5 6 … 9 ›
+  const chevron = (d) => `<span class="svg-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></span>`;
+  const PAGER_PREV = chevron('M15 6l-6 6 6 6');
+  const PAGER_NEXT = chevron('M9 6l6 6-6 6');
+
+  // Rejoue un rendu en animant la hauteur du bloc : la liste et sa pagination
+  // glissent vers leur nouvelle place au lieu de sauter.
+  function withHeightAnimation(el, render) {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!el || reduce) { render(); return; }
+    const from = el.getBoundingClientRect().height;
+    el.classList.remove('is-height-animating');
+    el.style.height = '';
+    render();
+    const to = el.getBoundingClientRect().height;
+    if (Math.abs(to - from) < 2) return;
+    el.style.height = from + 'px';
+    void el.offsetHeight;
+    el.classList.add('is-height-animating');
+    el.style.height = to + 'px';
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      el.classList.remove('is-height-animating');
+      el.style.height = '';
+    };
+    el.addEventListener('transitionend', function onEnd(e) { if (e.target === el) { el.removeEventListener('transitionend', onEnd); finish(); } });
+    setTimeout(finish, 400);
+  }
+
   function pagerHtml(key, p, label) {
     if (p.pages <= 1) return p.total ? `<div class="cartes-pager"><span class="cartes-pager-info">${p.total} ${esc(label)}</span></div>` : '';
     const nums = [];
@@ -705,9 +735,9 @@
     return `<nav class="cartes-pager" aria-label="Pages">
       <span class="cartes-pager-info">${p.from}–${p.to} sur ${p.total} ${esc(label)}</span>
       <div class="cartes-pager-btns">
-        ${btn(p.page - 1, '‹', 'Page précédente', p.page === 1)}
+        ${btn(p.page - 1, PAGER_PREV, 'Page précédente', p.page === 1)}
         ${nums.map((n) => (n === '…' ? '<span class="cartes-pager-gap">…</span>' : btn(n, String(n)))).join('')}
-        ${btn(p.page + 1, '›', 'Page suivante', p.page === p.pages)}
+        ${btn(p.page + 1, PAGER_NEXT, 'Page suivante', p.page === p.pages)}
       </div>
     </nav>`;
   }
@@ -716,11 +746,11 @@
     state.pages[key] = n;
     if (key === 'hist') {
       state.histAnimate = true;
-      renderHistory();
+      withHeightAnimation(document.getElementById('cartes-hist-table'), renderHistory);
       keepInView('cartes-hist');
     } else {
       state.resAnimate = true;
-      renderManage();
+      withHeightAnimation(document.getElementById('cartes-manage-reservations'), renderManage);
       keepInView('cartes-manage-reservations');
     }
   }
@@ -732,7 +762,7 @@
     state.pages.hist = 1;
     state.histAnimate = true;
     try { localStorage.setItem(HIST_SIZE_KEY, String(v)); } catch (e) { /* navigation privée */ }
-    renderHistory();
+    withHeightAnimation(document.getElementById('cartes-hist-table'), renderHistory);
   }
 
   // Filtres : retour page 1 ; animation pour les listes déroulantes, pas pendant la saisie d'un nom
