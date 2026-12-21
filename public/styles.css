@@ -940,3 +940,49 @@ select.wz-input {
 .cartes-hist-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .cartes-hist-size { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
 .cartes-hist-size .wz-input { height: 34px; width: auto; padding: 0 28px 0 8px; font-size: 13px; }
+
+/* Historique : colonnes fixes et animations douces ----------------------------- */
+.cartes-hist-table { table-layout: fixed; }
+.cartes-hist-table col.c-who { width: 23%; }
+.cartes-hist-table col.c-card { width: 13%; }
+.cartes-hist-table col.c-start { width: 10%; }
+.cartes-hist-table col.c-end { width: 13%; }
+.cartes-hist-table col.c-back { width: 10%; }
+.cartes-hist-table col.c-days { width: 7%; }
+.cartes-hist-table col.c-status { width: 20%; }
+.cartes-hist-table col.c-chev { width: 4%; }
+.cartes-hist-table td, .cartes-hist-table th { overflow: hidden; }
+.cartes-hist-table td { overflow-wrap: anywhere; }
+.cartes-hist-who, .cartes-ellipsis { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cartes-hist-table .cartes-kind-tag, .cartes-res .cartes-kind-tag, .cartes-mcard .cartes-kind-tag { margin-right: 6px; }
+.cartes-hist-table .admin-badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+.cartes-hist-row { transition: background-color .18s ease; }
+.cartes-hist-chevron span { display: inline-block; transition: transform .22s cubic-bezier(.2, .7, .2, 1), color .18s ease; }
+.cartes-hist-row.is-open .cartes-hist-chevron span { transform: rotate(90deg); color: var(--accent); }
+
+/* Détail d'une ligne : déroulement en hauteur (grid 0fr -> 1fr) + fondu */
+.cartes-hist-detail td { padding: 0 16px 0 28px; }
+.cartes-hist-detail-anim { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .26s cubic-bezier(.2, .7, .2, 1), opacity .2s ease; }
+.cartes-hist-detail-anim.is-open { grid-template-rows: 1fr; opacity: 1; }
+.cartes-hist-detail-anim.is-closing { grid-template-rows: 0fr; opacity: 0; }
+.cartes-hist-detail-inner { min-height: 0; overflow: hidden; }
+.cartes-hist-detail-inner .cartes-hist-detail-body { padding: 4px 0 16px; }
+
+/* Nouvelle page / nouveau filtre : les lignes apparaissent en fondu léger, en cascade */
+@keyframes cartes-row-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.cartes-hist-table.is-entering tbody tr.cartes-hist-row,
+.cartes-res-list.is-entering > .cartes-res { animation: cartes-row-in .24s cubic-bezier(.2, .7, .2, 1) both; }
+.cartes-hist-table.is-entering tbody tr:nth-child(2) { animation-delay: .015s; }
+.cartes-hist-table.is-entering tbody tr:nth-child(3) { animation-delay: .03s; }
+.cartes-hist-table.is-entering tbody tr:nth-child(4) { animation-delay: .045s; }
+.cartes-hist-table.is-entering tbody tr:nth-child(5) { animation-delay: .06s; }
+.cartes-hist-table.is-entering tbody tr:nth-child(n+6) { animation-delay: .075s; }
+.cartes-res-list.is-entering > .cartes-res:nth-child(2) { animation-delay: .03s; }
+.cartes-res-list.is-entering > .cartes-res:nth-child(3) { animation-delay: .06s; }
+.cartes-res-list.is-entering > .cartes-res:nth-child(4) { animation-delay: .09s; }
+.cartes-res-list.is-entering > .cartes-res:nth-child(5) { animation-delay: .12s; }
+
+.cartes-pager-btn { transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+.cartes-hist-stat { transition: background-color .2s ease, border-color .2s ease; }
+.cartes-hist-stat-v { transition: color .2s ease; }

@@ -319,8 +319,8 @@
           <div class="cartes-hist-filters">
             <label class="cartes-hist-field"><span>Du</span><input type="date" id="cartes-hist-from" class="wz-input" data-onchange="cartesHistoryLoad()" /></label>
             <label class="cartes-hist-field"><span>Au</span><input type="date" id="cartes-hist-to" class="wz-input" data-onchange="cartesHistoryLoad()" /></label>
-            <label class="cartes-hist-field"><span>Carte</span><select id="cartes-hist-card" class="wz-input" data-onchange="cartesHistoryFilter()"></select></label>
-            <label class="cartes-hist-field"><span>Statut</span><select id="cartes-hist-status" class="wz-input" data-onchange="cartesHistoryFilter()">
+            <label class="cartes-hist-field"><span>Carte</span><select id="cartes-hist-card" class="wz-input" data-onchange="cartesHistoryFilter(this)"></select></label>
+            <label class="cartes-hist-field"><span>Statut</span><select id="cartes-hist-status" class="wz-input" data-onchange="cartesHistoryFilter(this)">
               <option value="">Tous</option>
               <option value="ongoing">En cours</option>
               <option value="late">En retard (non restituée)</option>
@@ -332,7 +332,7 @@
               <option value="cancelled">Annulée</option>
               <option value="refused">Refusée</option>
             </select></label>
-            <label class="cartes-hist-field cartes-hist-search"><span>Personne</span><input type="search" id="cartes-hist-q" class="wz-input" placeholder="Nom ou e-mail" data-oninput="cartesHistoryFilter()" /></label>
+            <label class="cartes-hist-field cartes-hist-search"><span>Personne</span><input type="search" id="cartes-hist-q" class="wz-input" placeholder="Nom ou e-mail" data-oninput="cartesHistoryFilter(this)" /></label>
           </div>
           <div class="cartes-hist-stats" id="cartes-hist-stats"></div>
           <div class="cartes-hist-table-wrap" id="cartes-hist-table"></div>

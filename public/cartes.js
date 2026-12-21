@@ -537,9 +537,11 @@
     }
 
     const resPage = paginate('res', confirmed, RES_PAGE_SIZE);
+    const resAnimate = state.resAnimate;
+    state.resAnimate = false;
     resHost.innerHTML = confirmed.length === 0
       ? '<div class="cartes-empty">Aucune réservation en cours.</div>'
-      : `<div class="cartes-res-list">${resPage.items.map((r) => {
+      : `<div class="cartes-res-list${resAnimate ? ' is-entering' : ''}">${resPage.items.map((r) => {
           const who = `${r.borrower.firstName} ${r.borrower.lastName}`.trim();
           const rem = r.overdue ? '' : extPending(r) ? 'Rappel suspendu (prolongation en attente)' : r.reminderSentAt ? 'Rappel envoyé' : `Rappel prévu le ${frShort(r.reminderDate)}${r.reminderStatus && r.reminderStatus !== 'sent' ? ` (${r.reminderStatus === 'smtp_disabled' ? 'messagerie non configurée' : r.reminderStatus})` : ''}`;
           const extra = [];
@@ -712,8 +714,15 @@
 
   function goPage(key, n) {
     state.pages[key] = n;
-    if (key === 'hist') renderHistory();
-    else renderManage();
+    if (key === 'hist') {
+      state.histAnimate = true;
+      renderHistory();
+      keepInView('cartes-hist');
+    } else {
+      state.resAnimate = true;
+      renderManage();
+      keepInView('cartes-manage-reservations');
+    }
   }
 
   function setHistSize(select) {
@@ -721,11 +730,17 @@
     if (!HIST_SIZES.includes(v)) return;
     state.histSize = v;
     state.pages.hist = 1;
+    state.histAnimate = true;
     try { localStorage.setItem(HIST_SIZE_KEY, String(v)); } catch (e) { /* navigation privée */ }
     renderHistory();
   }
 
-  function historyFilter() { state.pages.hist = 1; renderHistory(); }
+  // Filtres : retour page 1 ; animation pour les listes déroulantes, pas pendant la saisie d'un nom
+  function historyFilter(el) {
+    state.pages.hist = 1;
+    state.histAnimate = !(el && el.tagName === 'INPUT');
+    renderHistory();
+  }
 
   // ------------------------------------------------------------ historique RH / SG
   const frDateTime = (iso) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
@@ -820,7 +835,12 @@
     const histPage = paginate('hist', rows, state.histSize);
     const sizeSel = document.getElementById('cartes-hist-size');
     if (sizeSel) sizeSel.value = String(state.histSize);
-    host.innerHTML = `<table class="cartes-hist-table">
+    // Largeurs fixes (colgroup + table-layout: fixed) : les colonnes ne bougent pas
+    // quand on change de page ou de nombre de lignes.
+    const animate = state.histAnimate;
+    state.histAnimate = false;
+    host.innerHTML = `<table class="cartes-hist-table${animate ? ' is-entering' : ''}">
+      <colgroup><col class="c-who"><col class="c-card"><col class="c-start"><col class="c-end"><col class="c-back"><col class="c-days"><col class="c-status"><col class="c-chev"></colgroup>
       <thead><tr><th scope="col">Emprunteur</th><th scope="col">Carte</th><th scope="col">Retrait</th><th scope="col">Restitution prévue</th><th scope="col">Restituée le</th><th scope="col">Durée</th><th scope="col">Statut</th><th scope="col"><span class="sr-only">Détail</span></th></tr></thead>
       <tbody>${histPage.items.map((r) => {
         const st = histStatus(r, h.today);
@@ -831,16 +851,16 @@
           : esc(frShort(r.endDate));
         const days = r.status === 'cancelled' || r.status === 'refused' ? '—' : `${diffDays(r.startDate, st.back || r.endDate)} j`;
         const ext = extPending(r) ? ' <span class="admin-badge status-pending">Prolongation en attente</span>' : '';
-        const detail = open ? `<tr class="cartes-hist-detail"><td colspan="8">${histDetail(r)}</td></tr>` : '';
-        return `<tr class="cartes-hist-row${open ? ' is-open' : ''}${st.key === 'late' ? ' is-late' : ''}" data-onclick="cartesHistoryToggle(${Number(r.id)})" tabindex="0" aria-expanded="${open}">
-          <td><span class="cartes-hist-who">${esc(who)}</span><span class="cartes-hist-sub">${esc(r.borrower.email)}</span></td>
+        const detail = open ? detailRowHtml(r, false) : '';
+        return `<tr class="cartes-hist-row${open ? ' is-open' : ''}${st.key === 'late' ? ' is-late' : ''}" data-res-id="${Number(r.id)}" data-onclick="cartesHistoryToggle(${Number(r.id)})" tabindex="0" aria-expanded="${open}">
+          <td><span class="cartes-hist-who" title="${esc(who)}">${esc(who)}</span><span class="cartes-hist-sub cartes-ellipsis" title="${esc(r.borrower.email)}">${esc(r.borrower.email)}</span></td>
           <td><span class="cartes-kind-tag">${esc(r.kind)}</span>${esc(r.cardLabel)}</td>
           <td>${esc(frYear(r.startDate))}</td>
           <td>${planned}</td>
           <td>${st.back ? esc(frShort(st.back)) : '—'}</td>
           <td>${days}</td>
           <td><span class="admin-badge ${st.badge}">${esc(st.label)}</span>${ext}</td>
-          <td class="cartes-hist-chevron" aria-hidden="true">${open ? '▾' : '▸'}</td>
+          <td class="cartes-hist-chevron" aria-hidden="true"><span>▸</span></td>
         </tr>${detail}`;
       }).join('')}</tbody></table>${pagerHtml('hist', histPage, 'emprunts')}${h.truncated ? '<p class="wz-hint">Seuls les 1000 emprunts les plus récents sont affichés : réduisez la période.</p>' : ''}`;
   }
@@ -875,15 +895,50 @@
     }
     state.history = data;
     state.pages.hist = 1;
+    state.histAnimate = true;
     if (from && !from.value) from.value = data.from;
     if (to && !to.value) to.value = data.to;
     renderHistory();
   }
 
+  const detailRowHtml = (r, entering) => `<tr class="cartes-hist-detail" data-detail-for="${Number(r.id)}"><td colspan="8"><div class="cartes-hist-detail-anim${entering ? ' is-opening' : ' is-open'}"><div class="cartes-hist-detail-inner">${histDetail(r)}</div></div></td></tr>`;
+
+  // Ouvre / ferme le détail d'une ligne sur place (sans redessiner le tableau) : animation fluide
   function historyToggle(id) {
     state.histOpen = state.histOpen || new Set();
-    if (state.histOpen.has(id)) state.histOpen.delete(id); else state.histOpen.add(id);
-    renderHistory();
+    const host = document.getElementById('cartes-hist-table');
+    const row = host && host.querySelector(`tr.cartes-hist-row[data-res-id="${Number(id)}"]`);
+    const r = state.history && state.history.reservations.find((x) => x.id === Number(id));
+    if (!row || !r) { renderHistory(); return; }
+    if (state.histOpen.has(id)) {
+      state.histOpen.delete(id);
+      row.classList.remove('is-open');
+      row.setAttribute('aria-expanded', 'false');
+      const detail = host.querySelector(`tr[data-detail-for="${Number(id)}"]`);
+      const anim = detail && detail.querySelector('.cartes-hist-detail-anim');
+      if (!anim) { if (detail) detail.remove(); return; }
+      anim.classList.remove('is-open');
+      anim.classList.add('is-closing');
+      let done = false;
+      const finish = () => { if (!done) { done = true; detail.remove(); } };
+      anim.addEventListener('transitionend', finish, { once: true });
+      setTimeout(finish, 320); // filet de sécurité (mouvements réduits, onglet en arrière-plan)
+    } else {
+      state.histOpen.add(id);
+      row.classList.add('is-open');
+      row.setAttribute('aria-expanded', 'true');
+      row.insertAdjacentHTML('afterend', detailRowHtml(r, true));
+      const anim = row.nextElementSibling.querySelector('.cartes-hist-detail-anim');
+      requestAnimationFrame(() => requestAnimationFrame(() => { anim.classList.remove('is-opening'); anim.classList.add('is-open'); }));
+    }
+  }
+
+  // Après un changement de page, ramène le haut du tableau à l'écran s'il en est sorti
+  function keepInView(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (top < 0) el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
   }
 
   // Export de la sélection affichée (point-virgule + BOM : s'ouvre directement dans Excel)
