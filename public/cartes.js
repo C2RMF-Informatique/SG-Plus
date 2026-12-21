@@ -972,25 +972,35 @@
   }
 
   // Export de la sélection affichée (point-virgule + BOM : s'ouvre directement dans Excel)
+  // Export Excel (.xlsx) : colonnes à la bonne largeur, en-tête figé avec filtres,
+  // une ligne par emprunt (les retours à la ligne des commentaires sont aplatis).
   function historyExport() {
     const h = state.history;
-    if (!h) return;
-    const rows = histFiltered();
-    const cell = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-    const head = ['Nom', 'Prénom', 'E-mail', 'Type', 'Carte', 'Site', 'Retrait', 'Restitution prévue', 'Restitution initiale', 'Restituée le', 'Jours de retard', 'Statut', 'Commentaire', 'Réponse du valideur'];
-    const lines = rows.map((r) => {
+    if (!h || !window.XlsxLite) return;
+    const flat = (v) => String(v == null ? '' : v).replace(/\s*[\r\n]+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    const columns = [
+      { header: 'Emprunteur', width: 26 },
+      { header: 'E-mail', width: 34 },
+      { header: 'Carte', width: 12 },
+      { header: 'Type', width: 9 },
+      { header: 'Site', width: 11 },
+      { header: 'Retrait', width: 12, type: 'date' },
+      { header: 'Restitution prévue', width: 18, type: 'date' },
+      { header: 'Restitution initiale', width: 18, type: 'date' },
+      { header: 'Restituée le', width: 13, type: 'date' },
+      { header: 'Retard (j)', width: 10 },
+      { header: 'Statut', width: 16 },
+      { header: 'Commentaire', width: 60, long: true },
+      { header: 'Réponse du valideur', width: 40, long: true },
+    ];
+    const rows = histFiltered().map((r) => {
       const st = histStatus(r, h.today);
-      return [r.borrower.lastName, r.borrower.firstName, r.borrower.email, r.kind, r.cardLabel, SITE_NAMES[r.site] || r.site,
-        frYear(r.startDate), frYear(r.endDate), r.initialEndDate && r.initialEndDate !== r.endDate ? frYear(r.initialEndDate) : '',
-        st.back ? frYear(st.back) : '', st.lateDays || '', st.label, r.comment || '', r.decisionNote || ''].map(cell).join(';');
+      const who = `${r.borrower.lastName || ''} ${r.borrower.firstName || ''}`.trim();
+      return [who, r.borrower.email, r.cardLabel, r.kind, SITE_NAMES[r.site] || r.site,
+        r.startDate, r.endDate, r.initialEndDate && r.initialEndDate !== r.endDate ? r.initialEndDate : '',
+        st.back || '', st.lateDays || '', st.label, flat(r.comment), flat(r.decisionNote)];
     });
-    const blob = new Blob(['﻿' + [head.map(cell).join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `historique-cartes-${state.site}-${h.from}-${h.to}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+    window.XlsxLite.download(`historique-cartes-${state.site}-${h.from}-${h.to}.xlsx`, { sheetName: 'Historique', columns, rows });
   }
 
   // ------------------------------------------------------------ cycle de vie de l'onglet

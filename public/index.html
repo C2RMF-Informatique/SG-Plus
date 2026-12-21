@@ -313,7 +313,7 @@
             <h3 class="cartes-sub-title">Historique des emprunts <span class="cartes-count" id="cartes-hist-count"></span></h3>
             <div class="cartes-hist-tools">
               <label class="cartes-hist-size"><span>Afficher</span><select id="cartes-hist-size" class="wz-input" data-onchange="cartesHistorySize(this)"><option value="10">10</option><option value="50">50</option><option value="100">100</option></select><span>par page</span></label>
-              <button type="button" class="admin-save-btn" data-onclick="cartesHistoryExport()">Exporter (CSV)</button>
+              <button type="button" class="admin-save-btn" data-onclick="cartesHistoryExport()">Exporter (Excel)</button>
             </div>
           </div>
           <div class="cartes-hist-filters">
@@ -548,6 +548,7 @@
 <script src="forms-data.js"></script>
 <script src="ui-events.js"></script>
 <script src="app.js"></script>
+<script src="xlsx-lite.js"></script>
 <script src="cartes.js"></script>
 </body>
 </html>
