@@ -115,8 +115,10 @@ router.get('/board', async (req, res) => {
     const today = todayParis();
     const r = rules();
 
-    // Fenêtre : semaines entières (du lundi), de la semaine précédente à 6 mois
-    const earliest = mondayOf(addDays(today, -7));
+    // Fenêtre : semaines entières (du lundi), de la semaine précédente à 6 mois.
+    // Les gestionnaires (RH, SG, superAdmin) remontent aussi loin qu'ils le souhaitent.
+    const manager = isManager(req);
+    const earliest = manager ? '2000-01-03' : mondayOf(addDays(today, -7));
     const latest = mondayOf(addDays(today, r.maxAheadDays));
     let from = parseDate(req.query.from) ? mondayOf(req.query.from) : mondayOf(today);
     if (from < earliest) from = earliest;
@@ -130,7 +132,6 @@ router.get('/board', async (req, res) => {
       days.push({ date: d, working: closed === null, closedReason: closed });
     }
 
-    const manager = isManager(req);
     const site = parseSite(req.query.site);
     const cards = (await pool.query(
       `SELECT id, kind, label, active FROM cards WHERE site = $1 ${manager ? '' : 'AND active'} ORDER BY kind, id`,
@@ -139,12 +140,17 @@ router.get('/board', async (req, res) => {
 
     // user_id sert UNIQUEMENT à calculer « mine » : il n'est jamais renvoyé.
     // Le nom de l'emprunteur n'est lu et renvoyé que pour un gestionnaire (RH, SG, superAdmin).
+    // Les gestionnaires voient aussi les emprunts passés (restitués) : du retrait au
+    // jour réel de la restitution.
+    const occupiedEnd = `CASE WHEN r.status = 'returned'
+      THEN GREATEST(r.end_date, (r.returned_at AT TIME ZONE 'Europe/Paris')::date) ELSE ${holdEnd()} END`;
     const busy = (await pool.query(
-      `SELECT r.id, r.card_id, r.user_id, r.status, ${D('r.start_date')} AS start_date, ${D(holdEnd())} AS hold_end,
+      `SELECT r.id, r.card_id, r.user_id, r.status, ${D('r.start_date')} AS start_date, ${D(occupiedEnd)} AS hold_end,
               ${D('r.end_date')} AS end_date, r.ext_status, ${D('r.ext_end_date')} AS ext_end_date,
               u.first_name, u.last_name, u.email
          FROM card_reservations r JOIN users u ON u.id = r.user_id JOIN cards c ON c.id = r.card_id
-        WHERE c.site = $3 AND r.status IN ${HOLDING} AND r.start_date <= $2::date AND ${holdEnd()} >= $1::date
+        WHERE c.site = $3 AND r.status IN ${manager ? "('active', 'pending', 'returned')" : HOLDING}
+          AND r.start_date <= $2::date AND ${occupiedEnd} >= $1::date
         ORDER BY r.start_date`,
       [from, to, site]
     )).rows;
@@ -159,6 +165,7 @@ router.get('/board', async (req, res) => {
       if (mine || manager) {
         entry.plannedEnd = b.end_date;
         if (b.ext_status === 'pending') entry.extensionPending = b.ext_end_date;
+        if (b.status === 'returned') entry.returned = true;
         if (b.status === 'active' && b.end_date < today) entry.overdue = true;
       }
       if (manager) entry.borrower = { firstName: b.first_name, lastName: b.last_name, email: b.email };

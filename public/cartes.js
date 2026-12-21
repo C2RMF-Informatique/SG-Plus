@@ -113,8 +113,9 @@
           if (held.pending) notes.push('en attente de validation RH');
           if (held.extensionPending) notes.push(`prolongation demandée jusqu'au ${frShort(held.extensionPending)}, en attente de validation`);
           if (held.overdue) notes.push(`restitution prévue le ${frShort(held.plannedEnd)} : en retard`);
-          const title = `${card.label} : ${who} (${held.borrower.email}), du ${frShort(held.start)} au ${frShort(held.plannedEnd || held.end)}${notes.length ? ' — ' + notes.join(' — ') : ''}`;
-          const cls = held.pending || held.extensionPending ? 'is-pending' : held.overdue ? 'is-late' : held.mine ? 'is-mine' : 'is-busy';
+          if (held.returned) notes.push(`restituée le ${frShort(held.end)}${held.end > held.plannedEnd ? ` (prévue le ${frShort(held.plannedEnd)})` : ''}`);
+          const title = `${card.label} : ${who} (${held.borrower.email}), du ${frShort(held.start)} au ${frShort(held.returned ? held.end : held.plannedEnd || held.end)}${notes.length ? ' — ' + notes.join(' — ') : ''}`;
+          const cls = held.returned ? 'is-returned' : held.pending || held.extensionPending ? 'is-pending' : held.overdue ? 'is-late' : held.mine ? 'is-mine' : 'is-busy';
           cellList.push(`<td class="cb-cell cb-span ${cls}" colspan="${j - i + 1}" title="${esc(title)}" aria-label="${esc(title)}"><span class="cb-name">${esc(who)}${held.overdue ? ' · en retard' : held.extensionPending ? ' · prolongation ?' : ''}</span></td>`);
           i = j;
           continue;
@@ -204,6 +205,14 @@
     renderBoard();
     const manage = document.getElementById('cartes-manage');
     if (manage) manage.style.display = data.canManage ? 'block' : 'none';
+    const goto = document.getElementById('cartes-goto');
+    if (goto) {
+      goto.style.display = data.canManage ? '' : 'none';
+      const input = goto.querySelector('input');
+      if (input && document.activeElement !== input) input.value = data.from;
+    }
+    const legendReturned = document.getElementById('cartes-legend-returned');
+    if (legendReturned) legendReturned.style.display = data.canManage ? '' : 'none';
   }
 
   // ------------------------------------------------------------ mes réservations
@@ -870,6 +879,13 @@
     loadBoard();
   }
   function goToday() { state.from = null; loadBoard(); }
+  // Gestionnaires : aller directement à la semaine d'une date (passée ou à venir)
+  function goToDate(input) {
+    const value = input && input.value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return;
+    state.from = value;
+    loadBoard();
+  }
 
   // Déconnexion : plus aucune donnée de l'utilisateur précédent
   function reset() {
@@ -896,6 +912,7 @@
     cartesShiftWeeks: shiftWeeks,
     cartesSetSite: setSite,
     cartesGoToday: goToday,
+    cartesGoToDate: goToDate,
     cartesPick: pick,
     cartesFormChanged: () => { state.pickedCard = ''; updateForm(); },
     cartesReserve: reserve,

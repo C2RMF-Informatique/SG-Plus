@@ -225,11 +225,13 @@
               <button type="button" class="btn-secondary" data-onclick="cartesShiftWeeks(-1)" aria-label="Semaine précédente">← Précédente</button>
               <button type="button" class="btn-secondary" data-onclick="cartesGoToday()">Aujourd'hui</button>
               <button type="button" class="btn-secondary" data-onclick="cartesShiftWeeks(1)" aria-label="Semaine suivante">Suivante →</button>
+              <label class="cartes-goto" id="cartes-goto" style="display:none;"><span>Aller au</span><input type="date" class="wz-input" aria-label="Afficher la semaine de cette date" data-onchange="cartesGoToDate(this)" /></label>
             </div>
           </div>
           <div class="cartes-legend" aria-hidden="true">
             <span><i class="cb-sample is-free"></i>Disponible</span>
             <span><i class="cb-sample is-busy"></i><span id="cartes-legend-busy">Indisponible</span></span>
+            <span id="cartes-legend-returned" style="display:none;"><i class="cb-sample is-returned"></i>Restituée</span>
             <span><i class="cb-sample is-mine"></i>Ma réservation</span>
             <span><i class="cb-sample is-pending"></i>En attente de validation RH</span>
             <span><i class="cb-sample is-sel"></i>Votre sélection (retrait, restitution)</span>

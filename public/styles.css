@@ -923,3 +923,8 @@ select.wz-input {
 @media (max-width: 640px) {
   .cartes-hist-field, .cartes-hist-field select.wz-input { flex: 1 1 140px; }
 }
+.cartes-board .cb-cell.is-returned { background: var(--neutral-bg); color: var(--ink-2); border-right-color: rgba(0, 0, 0, .06); }
+.cartes-board .cb-cell.is-returned .cb-name { color: var(--ink-2); font-weight: 500; }
+.cb-sample.is-returned { background: var(--neutral-bg); border-color: var(--line-strong); }
+.cartes-goto { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.cartes-goto .wz-input { height: 34px; width: auto; padding: 0 8px; font-size: 13px; }
