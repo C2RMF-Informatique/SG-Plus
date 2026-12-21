@@ -1148,3 +1148,6 @@ button:disabled { cursor: not-allowed; }
 
 /* Formulaires en ligne (prolonger, renommer) : ouverture en fondu */
 .cartes-extend, .cartes-rename { animation: details-in .22s var(--ease-out) both; }
+
+/* Réservation dont la carte n'est pas encore revenue de l'emprunt précédent */
+.cartes-res-warn { margin-top: 8px; padding: 8px 12px; border-left: 3px solid var(--danger); background: var(--danger-bg); color: #5C1410; border-radius: var(--radius); font-size: 13.5px; line-height: 1.45; animation: msg-in .22s var(--ease-out) both; }

@@ -45,13 +45,25 @@ const isApprover = (req) => APPROVER_ROLES.includes(req.session.userRole);
 const HOLDING = "('active', 'pending')";
 // Aujourd'hui à Paris (même référence que todayParis())
 const TODAY_SQL = "(NOW() AT TIME ZONE 'Europe/Paris')::date";
+// Date « sans fin » : une carte non restituée reste occupée tant que personne n'a cliqué sur « Restituée »
+const OPEN_END = '9999-12-31';
 // Dernier jour où la carte est réellement occupée par une réservation :
 //  - la restitution prévue ;
 //  - la date demandée si une prolongation attend une décision ;
-//  - aujourd'hui si la carte est retirée mais pas restituée (retard).
+//  - sans limite si la date de restitution est passée et que la carte n'a pas été restituée :
+//    elle n'est plus réservable par personne jusqu'au clic sur « Restituée ».
 const holdEnd = (r = 'r') => `GREATEST(${r}.end_date,
   CASE WHEN ${r}.ext_status = 'pending' THEN ${r}.ext_end_date END,
-  CASE WHEN ${r}.status = 'active' AND ${r}.start_date <= ${TODAY_SQL} THEN ${TODAY_SQL} END)`;
+  CASE WHEN ${r}.status = 'active' AND ${r}.start_date <= ${TODAY_SQL} AND ${r}.end_date < ${TODAY_SQL} THEN DATE '${OPEN_END}' END)`;
+
+// Une réservation dont la carte est encore entre les mains d'un emprunteur en retard
+// (emprunt antérieur, même carte, non restitué) : nom de cet emprunteur et date prévue.
+const WAITING_RETURN = (r = 'r') => `(SELECT json_build_object('firstName', ou.first_name, 'lastName', ou.last_name,
+      'email', ou.email, 'plannedEnd', to_char(o.end_date, 'YYYY-MM-DD'))
+    FROM card_reservations o JOIN users ou ON ou.id = o.user_id
+   WHERE o.card_id = ${r}.card_id AND o.id <> ${r}.id AND o.status = 'active'
+     AND o.start_date < ${r}.start_date AND o.end_date < ${TODAY_SQL}
+   ORDER BY o.start_date LIMIT 1)`;
 
 // Journal de la réservation (historique RH). Ne bloque jamais l'action en cas d'échec.
 async function logEvent(db, reservationId, actorId, action, details = null) {
@@ -169,8 +181,23 @@ router.get('/board', async (req, res) => {
         if (b.status === 'active' && b.end_date < today) entry.overdue = true;
       }
       if (manager) entry.borrower = { firstName: b.first_name, lastName: b.last_name, email: b.email };
+      entry._late = b.status === 'active' && b.start_date <= today && b.end_date < today;
       if (!byCard.has(b.card_id)) byCard.set(b.card_id, []);
       byCard.get(b.card_id).push(entry);
+    }
+    // Carte non restituée : occupée sans limite, sauf si une autre réservation était déjà
+    // prévue ensuite. On l'arrête alors la veille, et cette réservation est signalée.
+    for (const list of byCard.values()) {
+      list.forEach((entry, i) => {
+        if (!entry._late) return;
+        const next = list.slice(i + 1).find((x) => x.start > entry.start && !x.returned);
+        if (next) {
+          const dayBefore = new Date(Date.parse(next.start + 'T12:00:00Z') - 86400000).toISOString().slice(0, 10);
+          entry.end = dayBefore < entry.start ? entry.start : dayBefore;
+          if (next.mine || manager) next.waitingReturn = true;
+        }
+      });
+      list.forEach((entry) => { delete entry._late; });
     }
 
     return res.json({
@@ -199,7 +226,8 @@ router.get('/mine', async (req, res) => {
   try {
     const today = todayParis();
     const { rows } = await pool.query(
-      `SELECT ${RES_COLS()}, c.kind, c.label, c.site
+      `SELECT ${RES_COLS()}, c.kind, c.label, c.site,
+              CASE WHEN r.status IN ${HOLDING} THEN ${WAITING_RETURN()} END AS waiting_return
          FROM card_reservations r JOIN cards c ON c.id = r.card_id
         WHERE r.user_id = $1
         ORDER BY (r.status IN ${HOLDING}) DESC, r.start_date DESC, r.id DESC
@@ -209,6 +237,8 @@ router.get('/mine', async (req, res) => {
     return res.json({
       reservations: rows.map((row) => ({
         ...present(row),
+        // l'emprunteur sait seulement que la carte n'est pas revenue (pas qui l'a)
+        waitingReturn: row.waiting_return ? { plannedEnd: row.waiting_return.plannedEnd } : null,
         canCancel: (row.status === 'active' && row.start_date > today) || row.status === 'pending',
         canReturn: row.status === 'active' && row.start_date <= today,
         canExtend: row.status === 'active' && row.ext_status !== 'pending',
@@ -563,7 +593,8 @@ router.get('/manage', requireManager, async (req, res) => {
     )).rows;
     const reservations = (await pool.query(
       `SELECT ${RES_COLS()}, c.id AS card_id, c.kind, c.label, c.site, r.reminder_sent_at, r.reminder_status,
-              r.created_at, r.ext_requested_at, u.first_name, u.last_name, u.email
+              r.created_at, r.ext_requested_at, u.first_name, u.last_name, u.email,
+              ${WAITING_RETURN()} AS waiting_return
          FROM card_reservations r
          JOIN cards c ON c.id = r.card_id
          JOIN users u ON u.id = r.user_id
@@ -582,6 +613,7 @@ router.get('/manage', requireManager, async (req, res) => {
         extensionRequestedAt: r.ext_requested_at,
         reminderSentAt: r.reminder_sent_at,
         reminderStatus: r.reminder_status,
+        waitingReturn: r.waiting_return || null,
         borrower: { firstName: r.first_name, lastName: r.last_name, email: r.email },
       })),
     });

@@ -97,6 +97,7 @@
     if (busy && busy.pending) return { cls: 'is-pending', label: busy.mine ? 'ma demande, en attente de validation RH' : 'en attente de validation RH' };
     if (busy && busy.mine && busy.extensionPending && day.date > busy.plannedEnd) return { cls: 'is-pending', label: 'ma prolongation, en attente de validation' };
     if (busy && busy.mine && busy.overdue && day.date > busy.plannedEnd) return { cls: 'is-mine is-late', label: 'ma réservation, restitution en retard' };
+    if (busy && busy.mine && busy.waitingReturn) return { cls: 'is-mine is-late', label: "ma réservation — la carte n'a pas encore été restituée par la personne précédente" };
     if (busy) return busy.mine ? { cls: 'is-mine', label: 'ma réservation' } : { cls: 'is-busy', label: 'indisponible' };
     if (day.date < today) return { cls: 'is-past', label: 'passé' };
     return { cls: 'is-free', label: 'disponible' };
@@ -137,10 +138,11 @@
           if (held.pending) notes.push('en attente de validation RH');
           if (held.extensionPending) notes.push(`prolongation demandée jusqu'au ${frShort(held.extensionPending)}, en attente de validation`);
           if (held.overdue) notes.push(`restitution prévue le ${frShort(held.plannedEnd)} : en retard`);
+          if (held.waitingReturn) notes.push("la carte n'a pas encore été restituée par l'emprunteur précédent");
           if (held.returned) notes.push(`restituée le ${frShort(held.end)}${held.end > held.plannedEnd ? ` (prévue le ${frShort(held.plannedEnd)})` : ''}`);
           const title = `${card.label} : ${who} (${held.borrower.email}), du ${frShort(held.start)} au ${frShort(held.returned ? held.end : held.plannedEnd || held.end)}${notes.length ? ' — ' + notes.join(' — ') : ''}`;
-          const cls = held.returned ? 'is-returned' : held.pending || held.extensionPending ? 'is-pending' : held.overdue ? 'is-late' : held.mine ? 'is-mine' : 'is-busy';
-          cellList.push(`<td class="cb-cell cb-span ${cls}" colspan="${j - i + 1}" title="${esc(title)}" aria-label="${esc(title)}"><span class="cb-name">${esc(who)}${held.overdue ? ' · en retard' : held.extensionPending ? ' · prolongation ?' : ''}</span></td>`);
+          const cls = held.returned ? 'is-returned' : held.pending || held.extensionPending ? 'is-pending' : held.overdue || held.waitingReturn ? 'is-late' : held.mine ? 'is-mine' : 'is-busy';
+          cellList.push(`<td class="cb-cell cb-span ${cls}" colspan="${j - i + 1}" title="${esc(title)}" aria-label="${esc(title)}"><span class="cb-name">${esc(who)}${held.overdue ? ' · en retard' : held.waitingReturn ? ' · carte non revenue' : held.extensionPending ? ' · prolongation ?' : ''}</span></td>`);
           i = j;
           continue;
         }
@@ -273,6 +275,7 @@
     else if (r.status === 'active' && !extPending(r)) notes.push(`Rappel le ${frMid(r.reminderDate)}`);
     if (extPending(r)) notes.push(`Prolongation demandée jusqu'au ${frMid(r.extension.endDate)} : la carte reste bloquée pour vous en attendant la décision des RH ou du SG`);
     if (r.status === 'pending') notes.push('Carte bloquée pour vous en attendant la décision des RH ou du SG');
+    if (r.waitingReturn) notes.push(`Attention : la ${r.cardLabel} n'a pas encore été restituée par la personne précédente (prévue le ${frMid(r.waitingReturn.plannedEnd)}). Les RH ou le SG vous recontacteront si elle n'est pas revenue à temps.`);
     const ext = r.extension;
     return `<article class="cartes-res${isHolding(r.status) ? '' : ' is-closed'}${r.overdue ? ' is-late' : ''}">
       <div class="cartes-res-main">
@@ -574,12 +577,15 @@
           if (r.needsApproval) extra.push('Durée exceptionnelle validée');
           if (r.initialEndDate && r.initialEndDate !== r.endDate) extra.push(`Prolongé (restitution initiale le ${frShort(r.initialEndDate)})`);
           if (r.overdue) extra.push(`Restitution prévue le ${frShort(r.endDate)} : ${diffDays(r.endDate, state.board.today)} jour(s) de retard`);
-          return `<article class="cartes-res${r.overdue ? ' is-late' : ''}">
+          const w = r.waitingReturn;
+          const waiting = w ? `<div class="cartes-res-warn">La ${esc(r.cardLabel)} n'a pas encore été restituée par ${esc(`${w.firstName || ''} ${w.lastName || ''}`.trim() || w.email)} (prévue le ${esc(frShort(w.plannedEnd))}). Relancez cette personne, ou annulez cette réservation pour que l'emprunteur réserve une autre carte.</div>` : '';
+          return `<article class="cartes-res${r.overdue || w ? ' is-late' : ''}">
             <div class="cartes-res-main">
-              <div class="cartes-res-title">${esc(who)} ${r.overdue ? '<span class="admin-badge status-expired">En retard</span>' : ''}${extPending(r) ? '<span class="admin-badge status-pending">Prolongation en attente</span>' : ''}</div>
+              <div class="cartes-res-title">${esc(who)} ${r.overdue ? '<span class="admin-badge status-expired">En retard</span>' : ''}${w ? '<span class="admin-badge status-expired">Carte non revenue</span>' : ''}${extPending(r) ? '<span class="admin-badge status-pending">Prolongation en attente</span>' : ''}</div>
               <div class="cartes-res-meta">${esc(r.borrower.email)}</div>
               <div class="cartes-res-meta">${esc(r.cardLabel)} · ${esc(period(r))}</div>
               <div class="cartes-res-meta">${esc([...extra, rem].filter(Boolean).join(' · '))}</div>
+              ${waiting}
               ${commentBlock('Commentaire', r.comment)}
             </div>
             <div class="cartes-res-actions">
